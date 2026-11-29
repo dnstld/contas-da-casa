@@ -1,14 +1,4 @@
--- Add web-only entry points and wallet creator records. Existing Contas objects stay untouched.
-create schema spendspacey_web;
-revoke all on schema spendspacey_web from public, anon, authenticated, service_role;
-
-create table spendspacey_web.wallet_creators (
-  wallet_id uuid primary key references public.wallets(id) on delete cascade,
-  user_id uuid not null
-);
-alter table spendspacey_web.wallet_creators enable row level security;
-revoke all on spendspacey_web.wallet_creators from public, anon, authenticated, service_role;
-
+-- Add dedicated Spendspacey functions and their execute grants.
 create function public.create_web_wallet(p_wallet_id uuid, p_name text, p_currency text)
 returns uuid
 language plpgsql security definer set search_path = ''
@@ -32,16 +22,13 @@ begin
     returning id into created_id;
 
   if created_id is not null then
-    insert into spendspacey_web.wallet_creators (wallet_id, user_id)
-      values (created_id, caller);
     return created_id;
   end if;
 
   -- A retry after a lost response returns the caller's already-created wallet.
   if exists (
     select 1 from public.wallets w
-    join spendspacey_web.wallet_creators c on c.wallet_id = w.id
-    where w.id = p_wallet_id and c.user_id = caller
+    where w.id = p_wallet_id and w.created_by = caller
       and w.name = btrim(p_name) and w.currency = p_currency
       and exists (select 1 from public.wallet_members m where m.wallet_id = w.id and m.user_id = caller)
   ) then
@@ -49,17 +36,6 @@ begin
   end if;
   raise exception 'wallet creation conflict' using errcode = '23505';
 end;
-$$;
-
-create function public.list_web_created_wallets()
-returns table (wallet_id uuid)
-language sql stable security definer set search_path = ''
-as $$
-  select c.wallet_id
-  from spendspacey_web.wallet_creators c
-  join public.wallet_members m on m.wallet_id = c.wallet_id and m.user_id = c.user_id
-  where c.user_id = auth.uid()
-  order by c.wallet_id;
 $$;
 
 create function public.list_web_wallet_members(p_wallet_id uuid)
@@ -90,8 +66,10 @@ begin
 
   -- A membership insert takes a conflicting key-share lock through its wallet FK.
   perform 1 from public.wallets w
-    join spendspacey_web.wallet_creators c on c.wallet_id = w.id
-    where w.id = p_wallet_id and c.user_id = caller
+    where w.id = p_wallet_id and exists (
+      select 1 from public.wallet_members m
+      where m.wallet_id = w.id and m.user_id = caller
+    )
     for update of w;
   if not found then
     raise exception 'web_wallet_not_deletable' using errcode = '42501';
@@ -116,11 +94,9 @@ end;
 $$;
 
 revoke execute on function public.create_web_wallet(uuid, text, text) from public, anon, service_role;
-revoke execute on function public.list_web_created_wallets() from public, anon, service_role;
 revoke execute on function public.list_web_wallet_members(uuid) from public, anon, service_role;
 revoke execute on function public.delete_web_personal_wallet(uuid, uuid) from public, anon, service_role;
 grant execute on function public.create_web_wallet(uuid, text, text) to authenticated;
-grant execute on function public.list_web_created_wallets() to authenticated;
 grant execute on function public.list_web_wallet_members(uuid) to authenticated;
 grant execute on function public.delete_web_personal_wallet(uuid, uuid) to authenticated;
 

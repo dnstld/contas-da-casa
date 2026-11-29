@@ -28,14 +28,14 @@ Wallet creation SHALL require a nonblank name and a currency in BRL, USD, or EUR
 
 ### Requirement: Independent wallet settings
 
-Carteiras SHALL show a full-width form for each wallet with a name field, visible read-only currency, its own save action, and an active indicator on the selected wallet. Nova carteira SHALL add an inline creation form. Spendspacey SHALL expose permanent deletion with explicit confirmation for web-created wallets when the authenticated creator is their sole member. The server SHALL recheck both conditions while holding the wallet lock. Both clients SHALL reflect the deletion of shared records.
+Carteiras SHALL show a full-width form for each wallet with a name field, visible read-only currency, its own save action, and an active indicator on the selected wallet. Nova carteira SHALL add an inline creation form. Spendspacey SHALL expose permanent deletion with explicit confirmation for wallets where the authenticated user is the sole current member. The server SHALL recheck membership while holding the wallet lock. Both clients SHALL reflect the deletion of shared records.
 
 #### Scenario: Manage an inactive wallet
 - **WHEN** the user renames an inactive wallet
 - **THEN** the rename appears in its card and selector while the current selection stays active
 
 #### Scenario: Delete a personal wallet
-- **WHEN** the verified creator confirms permanent deletion of a web-created wallet and is still its sole member
+- **WHEN** the user confirms permanent deletion of a wallet and is still its sole member
 - **THEN** the wallet and its transactions are removed from the shared data
 - **AND** if it was active, the web app selects an available wallet
 

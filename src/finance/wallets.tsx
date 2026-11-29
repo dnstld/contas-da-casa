@@ -265,7 +265,7 @@ export function Wallets({
             change();
           }}
           onDelete={
-            wallet.deletable
+            wallet.memberIds.length === 1 && wallet.memberIds[0] === userId
               ? async () => {
                   checked(
                     await client.rpc('delete_web_personal_wallet', {

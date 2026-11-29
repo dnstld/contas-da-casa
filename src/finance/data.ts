@@ -19,39 +19,23 @@ async function allRows<T>(page: (from: number, to: number) => PromiseLike<Result
 }
 
 export async function readWallets(client: SupabaseClient, userId: string, signal: AbortSignal) {
-  const [rows, deletable] = await Promise.all([
-    allRows((from, to) =>
-      client
-        .from('wallet_members')
-        .select('wallet_id, wallets!inner(id,name,currency,wallet_members(user_id))')
-        .eq('user_id', userId)
-        .order('joined_at')
-        .order('wallet_id')
-        .range(from, to)
-        .abortSignal(signal)
-        .returns<
-          {
-            wallets: Omit<Wallet, 'memberIds' | 'deletable'> & {
-              wallet_members: { user_id: string }[];
-            };
-          }[]
-        >(),
-    ),
-    allRows<{ wallet_id: string }>((from, to) =>
-      client
-        .rpc('list_web_created_wallets')
-        .range(from, to)
-        .abortSignal(signal)
-        .then(({ data, error }) => ({
-          data: Array.isArray(data) ? (data as { wallet_id: string }[]) : null,
-          error,
-        })),
-    ),
-  ]);
-  const ownedIds = new Set(deletable.map(({ wallet_id }) => wallet_id));
+  const rows = await allRows((from, to) =>
+    client
+      .from('wallet_members')
+      .select('wallet_id, wallets!inner(id,name,currency,wallet_members(user_id))')
+      .eq('user_id', userId)
+      .order('joined_at')
+      .order('wallet_id')
+      .range(from, to)
+      .abortSignal(signal)
+      .returns<
+        {
+          wallets: Omit<Wallet, 'memberIds'> & { wallet_members: { user_id: string }[] };
+        }[]
+      >(),
+  );
   return rows.map(({ wallets: { wallet_members, ...wallet } }) => ({
     ...wallet,
-    deletable: wallet_members.length === 1 && ownedIds.has(wallet.id),
     memberIds: wallet_members.map(({ user_id }) => user_id).sort(),
   }));
 }

@@ -18,7 +18,7 @@ const memberNames: Record<string, string> = {
 };
 
 export function isFinancePath(path: string) {
-  return /^\/rest\/v1\/(?:wallet_members|wallets|categories|category_items|transactions|rpc\/(?:list_web_wallet_members|create_web_wallet|list_web_created_wallets|delete_web_personal_wallet|save_web_transaction))$/.test(
+  return /^\/rest\/v1\/(?:wallet_members|wallets|categories|category_items|transactions|rpc\/(?:list_web_wallet_members|create_web_wallet|delete_web_personal_wallet|save_web_transaction))$/.test(
     path,
   );
 }
@@ -29,11 +29,10 @@ export function financeFixture() {
       id: 'shared',
       name: 'Família',
       currency: 'BRL',
-      deletable: false,
       memberIds: [owner, familyMember],
     },
-    { id: 'dollars', name: 'Viagem', currency: 'USD', deletable: false, memberIds: [owner] },
-    { id: 'euros', name: 'Europa', currency: 'EUR', deletable: false, memberIds: [owner] },
+    { id: 'dollars', name: 'Viagem', currency: 'USD', memberIds: [owner] },
+    { id: 'euros', name: 'Europa', currency: 'EUR', memberIds: [owner] },
   ];
   const categories: (Category & { wallet_id: string })[] = [
     { id: 'market', name: 'Mercado', type: 'expense', archived_at: null, wallet_id: 'shared' },
@@ -114,22 +113,16 @@ export function financeFixture() {
             id: p_wallet_id,
             name: p_name,
             currency: p_currency,
-            deletable: true,
             memberIds: [owner],
           });
         }
         return json(p_wallet_id);
       }
-      case '/rest/v1/rpc/list_web_created_wallets':
-        return json(
-          wallets.filter((wallet) => wallet.deletable).map((wallet) => ({ wallet_id: wallet.id })),
-        );
       case '/rest/v1/rpc/delete_web_personal_wallet': {
         const { p_wallet_id, p_expected_actor } = request.postDataJSON();
         const index = wallets.findIndex(
           (wallet) =>
             wallet.id === p_wallet_id &&
-            wallet.deletable &&
             wallet.memberIds.length === 1 &&
             wallet.memberIds.includes(p_expected_actor) &&
             p_expected_actor === owner,

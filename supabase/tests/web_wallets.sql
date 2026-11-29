@@ -9,10 +9,8 @@ insert into auth.users (id, email) values
 do $$
 begin
   if has_function_privilege('anon', 'public.create_web_wallet(uuid,text,text)', 'EXECUTE')
-    or has_function_privilege('anon', 'public.list_web_created_wallets()', 'EXECUTE')
     or has_function_privilege('anon', 'public.delete_web_personal_wallet(uuid,uuid)', 'EXECUTE')
     or has_function_privilege('anon', 'public.list_web_wallet_members(uuid)', 'EXECUTE')
-    or has_schema_privilege('authenticated', 'spendspacey_web', 'USAGE')
     or has_function_privilege('anon', 'public.save_web_transaction(uuid,uuid,uuid,boolean,jsonb)', 'EXECUTE') then
     raise exception 'Web-only objects have unexpected grants';
   end if;
@@ -43,10 +41,6 @@ begin
   if not exists (select 1 from public.wallets where id = target_wallet and currency = 'EUR')
     or not public.is_wallet_member(target_wallet) then
     raise exception 'Creation did not set currency and initial membership';
-  end if;
-  if (select count(*) from public.list_web_created_wallets() h where h.wallet_id = target_wallet) <> 1
-    or (select count(*) from public.list_web_created_wallets()) <> 1 then
-    raise exception 'Web creator list should contain the web wallet only';
   end if;
   begin
     perform public.delete_web_personal_wallet(target_wallet, '10000000-0000-4000-8000-000000000002');
@@ -86,9 +80,6 @@ begin
   update public.wallets set name = 'Renamed', show_revenue = true where id = target_wallet;
   if not exists (select 1 from public.wallets where id = target_wallet and name = 'Renamed' and show_revenue) then
     raise exception 'Contas rename or display preference was denied';
-  end if;
-  if exists (select 1 from public.list_web_created_wallets()) then
-    raise exception 'Another member could read the owner creator record';
   end if;
   if (select count(*) from public.list_web_wallet_members(target_wallet)) <> 2 then
     raise exception 'Web roster did not return both current members';
@@ -180,12 +171,17 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'on_behalf_of must be a member of the wallet' then raise; end if;
   end;
-  -- The same caller belongs to native-created wallets, but has no trusted web creator record for them.
+  -- Deletion applies to the shared data regardless of which client created the wallet.
+  declare
+    existing_wallet uuid := (select id from public.wallets where name = 'Primeira');
   begin
-    perform public.delete_web_personal_wallet(
-      (select id from public.wallets where name = 'Primeira'), owner);
-    raise exception 'A wallet without verified creator provenance could be deleted';
-  exception when insufficient_privilege then null;
+    if existing_wallet is null then
+      raise exception 'Existing wallet fixture missing';
+    end if;
+    perform public.delete_web_personal_wallet(existing_wallet, owner);
+    if exists (select 1 from public.wallets where id = existing_wallet) then
+      raise exception 'Could not delete an existing personal wallet';
+    end if;
   end;
 
   -- The former member can neither read the roster nor delete under their own session.
@@ -215,8 +211,7 @@ begin
     or exists (select 1 from public.wallet_members where wallet_id = target_wallet)
     or exists (select 1 from public.transactions where wallet_id = target_wallet)
     or exists (select 1 from public.categories where wallet_id = target_wallet)
-    or exists (select 1 from public.category_items where wallet_id = target_wallet)
-    or exists (select 1 from spendspacey_web.wallet_creators where wallet_id = target_wallet) then
+    or exists (select 1 from public.category_items where wallet_id = target_wallet) then
     raise exception 'Permanent deletion left dependent records';
   end if;
 end

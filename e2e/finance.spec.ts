@@ -62,7 +62,7 @@ test('preserves a transaction draft through item autofill, a failed save, and du
   expect(auth.finance.rows.filter((row) => row.amount_cents === 4200)).toHaveLength(2);
 });
 
-test('deletes a web-created personal wallet only while the creator is its sole member', async ({
+test('deletes an existing personal wallet only while the caller is its sole member', async ({
   page,
   auth,
 }) => {
@@ -78,7 +78,7 @@ test('deletes a web-created personal wallet only while the creator is its sole m
       .getByRole('button', { name: 'Excluir carteira' }),
   ).toHaveCount(0);
   const inactive = page.getByRole('form', { name: 'Gerenciar Viagem' });
-  await expect(inactive.getByRole('button', { name: 'Excluir carteira' })).toHaveCount(0);
+  await expect(inactive.getByRole('button', { name: 'Excluir carteira' })).toBeVisible();
   await inactive.getByLabel('Nome da carteira').fill('Viagem de férias');
   await inactive.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('form', { name: 'Gerenciar Viagem de férias' })).toBeVisible();
@@ -89,10 +89,11 @@ test('deletes a web-created personal wallet only while the creator is its sole m
   await creation.getByLabel('Nome da carteira').fill('Poupança');
   await creation.getByRole('button', { name: 'Criar carteira' }).click();
   await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Poupança');
-  const preferences = page.getByRole('form', { name: 'Gerenciar Poupança' });
-  await expect(preferences.getByLabel('Moeda')).toHaveAttribute('readonly', '');
+  const newWallet = page.getByRole('form', { name: 'Gerenciar Poupança' });
+  await expect(newWallet.getByLabel('Moeda')).toHaveAttribute('readonly', '');
+  const preferences = page.getByRole('form', { name: 'Gerenciar Viagem de férias' });
   expect(auth.finance.wallets).toHaveLength(4);
-  const wallet = auth.finance.wallets.find((value) => value.name === 'Poupança')!;
+  const wallet = auth.finance.wallets.find((value) => value.id === 'dollars')!;
   const transaction = { ...auth.finance.rows[0], id: 'savings-expense', wallet_id: wallet.id };
   auth.finance.rows.push(transaction);
   await preferences.getByRole('button', { name: 'Excluir carteira' }).click();
@@ -105,7 +106,7 @@ test('deletes a web-created personal wallet only while the creator is its sole m
 
   wallet.memberIds.pop();
   await confirm.click();
-  await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Família');
+  await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Poupança');
   await expect(preferences).toHaveCount(0);
   expect(auth.finance.wallets).toHaveLength(3);
   expect(auth.finance.rows).not.toContain(transaction);

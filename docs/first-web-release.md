@@ -8,13 +8,32 @@ Read-only hosted metadata confirmed the current schema migration at `20260809120
 
 The application reads wallet membership scoped to the signed-in user and lets existing Contas policies authorize wallet and finance operations. The wallet member function supplies available names for transaction attribution. Only completed transactions count toward period totals. Reusable descriptions are scoped by wallet and category.
 
-The [proposed web migration](../supabase/migrations/20261125120000_spendspacey_web_wallets.sql) adds dedicated web RPCs for wallet creation, deletion, member and creator lookup, and transaction save. It uses the existing shared records, grants, policies, and integrity rules. The web client calls no native client RPCs. Keep the shared schema, membership bootstrap, RLS helpers, and attribution triggers when retiring native-only endpoints.
+The [proposed web migration](../supabase/migrations/20261125120000_spendspacey_web_wallets.sql) adds dedicated web RPCs for wallet creation, deletion, member lookup, and transaction save. It uses the existing shared records, grants, policies, and integrity rules. The web client calls no native client RPCs. Keep the shared schema, membership bootstrap, RLS helpers, and attribution triggers when retiring native-only endpoints.
 
-Web wallet creation records the authenticated creator in a private table and accepts a request ID for safe retries. The private record is cleaned up when a wallet is deleted through either app. Spendspacey allows permanent deletion when it can verify the caller created the wallet through Spendspacey and is still its sole member. The deletion RPC locks the wallet before checking membership and removes its transactions and the wallet in one transaction. The deletion is visible in both apps. Existing Contas wallets remain available for selection, renaming, and finance edits in Spendspacey.
+Web wallet creation writes to the existing wallets table and accepts a request ID for safe retries. Like Contas, Spendspacey allows permanent deletion only for the wallet's sole current member. The deletion RPC locks the wallet before checking membership and removes its transactions and the wallet in one transaction. Changes to shared records are visible in both apps.
 
 Transaction saves use existing Contas policies and triggers. The web RPC checks the expected account and compares the saved payload on a retry. An edit keeps a current beneficiary if the field is untouched. When the recorded beneficiary has left the wallet, the web form asks the user to choose a current member or explicitly clear the beneficiary before saving.
 
-The web browser suite uses synthetic API fixtures. The revised migration and [rollback-only SQL checks](../supabase/tests/web_wallets.sql) await database verification under the project owner's control.
+The web browser suite uses synthetic API fixtures. The [rollback-only SQL tests](../supabase/tests/web_wallets.sql) write synthetic data and are for a disposable database. The migration adds four functions and grants for those functions. After the project owner has applied the reviewed migration, use this read-only query in production to verify all four functions and their grants.
+
+```sql
+with expected(signature) as (
+  values
+    ('public.create_web_wallet(uuid,text,text)'),
+    ('public.list_web_wallet_members(uuid)'),
+    ('public.delete_web_personal_wallet(uuid,uuid)'),
+    ('public.save_web_transaction(uuid,uuid,uuid,boolean,jsonb)')
+), resolved as (
+  select signature, to_regprocedure(signature)::oid as function_oid
+  from expected
+)
+select signature, function_oid is not null as installed,
+  has_function_privilege('authenticated', function_oid, 'EXECUTE') as authenticated_execute,
+  has_function_privilege('anon', function_oid, 'EXECUTE') as anon_execute
+from resolved;
+```
+
+Expect `installed` and `authenticated_execute` to be true and `anon_execute` to be false on every row.
 
 ## Release sequence
 

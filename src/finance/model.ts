@@ -7,7 +7,6 @@ export interface Wallet {
   id: string;
   name: string;
   currency: Currency;
-  deletable: boolean;
   memberIds: string[];
 }
 
