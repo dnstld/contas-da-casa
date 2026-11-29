@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @font-face {
   font-family: 'Google Sans';
   font-style: normal;
@@ -10,29 +12,37 @@
 }
 
 @theme inline {
-  --color-background: #f6f7f2;
-  --color-foreground: #163a32;
-  --color-primary: #184d3f;
-  --color-primary-foreground: #ffffff;
-  --color-muted: #e8eee7;
-  --color-muted-foreground: #5c7168;
-  --color-border: #d9e2da;
+  --color-background: #0f1816;
+  --color-foreground: #edf5f0;
+  --color-primary: #a6efcf;
+  --color-primary-foreground: #102920;
+  --color-muted: #253a33;
+  --color-muted-foreground: #b1c6bc;
+  --color-border: #354a42;
   --radius: 0.75rem;
-  --color-card: #ffffff;
+  --color-card: #172521;
   --color-card-foreground: var(--color-foreground);
-  --color-popover: #ffffff;
+  --color-popover: #1c2d27;
   --color-popover-foreground: var(--color-foreground);
   --color-accent: var(--color-muted);
   --color-accent-foreground: var(--color-foreground);
   --color-secondary: var(--color-muted);
   --color-secondary-foreground: var(--color-foreground);
   --color-input: var(--color-border);
-  --color-destructive: #b42327;
-  --color-ring: #237a59;
+  --color-destructive: #ffa4af;
+  --color-positive: #9ae8bc;
+  --color-positive-surface: #204237;
+  --color-negative-surface: #452a33;
+  --color-ring: #7bc6aa;
   --font-google: 'Google Sans', Arial, sans-serif;
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-background);
+  }
+
   body {
     margin: 0;
     min-width: 280px;

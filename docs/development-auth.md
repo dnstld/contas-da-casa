@@ -47,7 +47,7 @@ After automated checks and Task 6.2 pass, the PM performs **only** these four ap
 1. Sign in with the enrolled PM Google identity.
 2. Confirm the minimal authenticated identity screen appears: Google name, email, avatar/fallback, language selector, and sign-out button.
 3. Sign out.
-4. Confirm the signed-out Google-login screen appears: Spendspacey identity, language selector, and Google sign-in button.
+4. Confirm the signed-out Google-login screen appears: Contas da casa identity and Google sign-in button.
 
 Record sanitized pass/fail evidence only. Do not capture account addresses, profile details, tokens, callback codes, browser storage exports, or real-account traces in the repository/PR. Do not check off 6.2/6.3 until their PM work actually passes; do not archive the change beforehand.
 

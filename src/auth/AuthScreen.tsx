@@ -126,7 +126,7 @@ export function AuthScreen() {
   return (
     <Shell>
       <ContasMark alt="" className="size-16 rounded-2xl shadow-sm" />
-      <h1 className="mb-4 text-4xl font-semibold tracking-tight">Spendspacey</h1>
+      <h1 className="mb-4 text-4xl font-semibold tracking-tight">Contas da casa</h1>
       <GoogleSignInButton />
       {message === 'offlineSignIn' && (
         <Button variant="outline" onClick={() => void signIn(true)}>

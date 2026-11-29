@@ -48,7 +48,7 @@ describe('authentication screen', () => {
       options: { redirectTo: `${location.origin}/auth/callback`, scopes: 'openid email profile' },
     });
     expect(screen.getByRole('button')).toBeDisabled();
-    expect(screen.getByRole('heading')).toHaveTextContent('Spendspacey');
+    expect(screen.getByRole('heading')).toHaveTextContent('Contas da casa');
   });
 
   it('recovers from sign-in failure without echoing diagnostics', async () => {
@@ -82,7 +82,7 @@ describe('authentication screen', () => {
     await setup(mock);
     expect(await screen.findByRole('heading', { name: 'Test Person' })).toBeVisible();
     expect(screen.getByText('person@example.test')).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Spendspacey' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Contas da casa' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Entrar com o Google' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Sair' }));
     expect(mock.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });

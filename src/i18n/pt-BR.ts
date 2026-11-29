@@ -1,6 +1,6 @@
 export const ptBR = {
   common: {
-    title: 'Spendspacey · Sua conta',
+    title: 'Contas da casa · Sua conta',
     retry: 'Tentar novamente',
     back: 'Voltar',
     connectionRetry: 'Testar a conexão',
@@ -30,16 +30,16 @@ export const ptBR = {
     prepared:
       'Preparado para uso offline sob verificação. Este documento não está confirmado como pronto; um documento controlado precisa verificar seus arquivos salvos.',
     repaired:
-      'O reparo foi concluído. Recarregue ou reabra o Spendspacey para usá-lo. Outros documentos abertos mantêm os arquivos atuais.',
+      'O reparo foi concluído. Recarregue ou reabra o app Contas da casa para usá-lo. Outros documentos abertos mantêm os arquivos atuais.',
     preparing: 'Preparando o aplicativo para uso offline…',
     ready:
       'A estrutura do aplicativo está pronta para uso offline. Entrar e sair precisam de conexão.',
     unavailable:
       'O uso offline não está garantido. Conecte-se para preparar ou recuperar o aplicativo.',
     waiting:
-      'Uma atualização está pronta. Feche todas as janelas do Spendspacey e abra o aplicativo novamente para usá-la.',
+      'Uma atualização está pronta. Feche todas as janelas do app Contas da casa e abra o aplicativo novamente para usá-la.',
     recovery:
-      'Alguns arquivos precisam de recuperação. Abra a recuperação, reconecte e inicie o reparo. Depois recarregue ou reabra o Spendspacey. Outros documentos mantêm seus arquivos. Nenhum login ou saída será iniciado.',
+      'Alguns arquivos precisam de recuperação. Abra a recuperação, reconecte e inicie o reparo. Depois recarregue ou reabra o app Contas da casa. Outros documentos mantêm seus arquivos. Nenhum login ou saída será iniciado.',
     repair: 'Abrir recuperação',
   },
   errors: {
@@ -53,7 +53,7 @@ export const ptBR = {
 
     previewAuthentication: 'O login com o Google está indisponível neste endereço.',
     configuration:
-      'Não foi possível iniciar o Spendspacey. Verifique a configuração pública do aplicativo.',
+      'Não foi possível iniciar o app Contas da casa. Verifique a configuração pública do aplicativo.',
     restore: 'Não foi possível restaurar sua sessão. Tente novamente.',
     signIn: 'Não foi possível iniciar o login. Tente novamente.',
     signOut:
@@ -61,7 +61,7 @@ export const ptBR = {
     callback: 'Não foi possível concluir o login. Comece novamente.',
     cancelled: 'O login foi cancelado. Você pode tentar novamente quando quiser.',
     invalidCallback: 'Este link de login está indisponível ou expirou. Comece novamente.',
-    signupDisabled: 'Esta conta não pode entrar no Spendspacey.',
+    signupDisabled: 'Esta conta não pode entrar no app Contas da casa.',
     storage:
       'O login precisa do armazenamento do navegador. Permita o armazenamento e tente novamente.',
   },

@@ -160,7 +160,7 @@ describe('embedded recovery fixed localization and message rendering', () => {
       ['cancelled', 'Repair was cancelled', 'O reparo foi cancelado'],
       ['unknown', 'desconhecido ou foi interrompido', 'desconhecido ou foi interrompido'],
       ['spent', 'previous attempt is spent', 'tentativa anterior foi utilizada'],
-      ['complete', 'Reload or reopen Spendspacey', 'Recarregue ou reabra o Spendspacey'],
+      ['complete', 'Reload or reopen Contas da casa', 'Recarregue ou reabra o app Contas da casa'],
       ['unavailable', 'Repair is unavailable', 'reparo está indisponível'],
     ])(
       `renders %s explicitly in ${locale} without network or automatic repair`,
@@ -287,7 +287,7 @@ describe('current-controller recovery handshake', () => {
     async (locale) => {
       const p = await page(locale, 'idle', { binding: false, intact: true });
       expect(p.elements.get('intro')!.textContent).toBe(
-        'O Spendspacey não pode verificar um aplicativo salvo utilizável no momento. Esta página de recuperação não faz login nem carrega sua conta.',
+        'O app Contas da casa não pode verificar um aplicativo salvo utilizável no momento. Esta página de recuperação não faz login nem carrega sua conta.',
       );
       expect(p.elements.get('status')!.textContent).toBe(
         'Esta página não tem um vínculo de documento verificado. Os arquivos salvos ainda podem estar intactos. O reparo está indisponível. Um novo documento exige verificação independente; reabrir não é uma solução verificada.',

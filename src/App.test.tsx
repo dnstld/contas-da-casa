@@ -46,5 +46,5 @@ it('starts in Portuguese without flashing English and updates document metadata'
   );
   expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível iniciar');
   expect(document.documentElement.lang).toBe('pt-BR');
-  expect(document.title).toBe('Spendspacey · Sua conta');
+  expect(document.title).toBe('Contas da casa · Sua conta');
 });

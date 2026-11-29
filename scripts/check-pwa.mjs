@@ -14,18 +14,18 @@ export function checkPwa(outDir) {
   const read = (file) => readFileSync(resolve(outDir, file));
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const key of ['id', 'scope', 'start_url']) assert.equal(manifest[key], '/');
-  for (const key of ['name', 'short_name']) assert.equal(manifest[key], 'Spendspacey');
+  for (const key of ['name', 'short_name']) assert.equal(manifest[key], 'Contas da casa');
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.theme_color, '#f6f7f2');
-  assert.equal(manifest.background_color, '#f6f7f2');
+  assert.equal(manifest.theme_color, '#0f1816');
+  assert.equal(manifest.background_color, '#0f1816');
   assert.equal(manifest.prefer_related_applications, false);
   const html = read('index.html').toString();
   assert.match(html, /rel="manifest" href="\/manifest.webmanifest"/);
-  assert.match(html, /name="theme-color" content="#f6f7f2"/);
+  assert.match(html, /name="theme-color" content="#0f1816"/);
   assert.match(html, /viewport-fit=cover/);
   assert.doesNotMatch(html, /user-scalable|maximum-scale/);
   assert.match(html, /apple-mobile-web-app-capable.*yes/);
-  assert.match(html, /apple-mobile-web-app-title.*Spendspacey/);
+  assert.match(html, /apple-mobile-web-app-title.*Contas da casa/);
   assert.match(html, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon.png"/);
   for (const [path, size] of [
     ['icons/app-192.png', 192],
