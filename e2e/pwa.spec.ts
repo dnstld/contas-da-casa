@@ -1603,6 +1603,29 @@ async function updateOutcome(page: Page) {
     return outcome;
   });
 }
+async function openAfterWorkerActivation(previous: Page) {
+  const context = previous.context();
+  const cold = await context.newPage();
+  const cdp = await context.newCDPSession(cold);
+  const statuses = new Map<string, string>();
+  cdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+    for (const version of versions) statuses.set(version.versionId, version.status);
+  });
+  try {
+    await cdp.send('ServiceWorker.enable');
+    const waitingVersion = () => [...statuses].find(([, status]) => status === 'installed')?.[0];
+    await expect.poll(waitingVersion).toBeDefined();
+    const replacement = waitingVersion()!;
+    // Keep the new page blank until Chromium activates the replacement. Navigating
+    // earlier creates a new client of the incumbent and keeps the replacement waiting.
+    await previous.close();
+    await expect.poll(() => statuses.get(replacement), { timeout: 15_000 }).toBe('activated');
+    return cold;
+  } finally {
+    await cdp.detach();
+  }
+}
+
 const completionFault = (point: string) => `
 const nativePut = Cache.prototype.put, nativeMatch = Cache.prototype.match;
 let interruptedKey = '';
@@ -1669,8 +1692,7 @@ for (const locale of ['en', 'pt-BR'])
         expect(
           staged.filter((r) => r.body.kind === 'complete' && r.body.worker === latest.body.worker),
         ).toHaveLength(1);
-        await page.close();
-        let cold = await context.newPage();
+        let cold = await openAfterWorkerActivation(page);
         await disableHttpCache(cold);
         expect((await cold.goto(host.origin))!.fromServiceWorker()).toBe(true);
         if (!fixed) {
@@ -1794,8 +1816,7 @@ for (const point of ['beforePut', 'afterPut', 'readback'])
         point === 'beforePut' ? 1 : 2,
       );
       expect(await updateOutcome(page)).toBe('installed');
-      await page.close();
-      const cold = await context.newPage();
+      const cold = await openAfterWorkerActivation(page);
       await disableHttpCache(cold);
       await cold.goto(host.origin);
       if (point === 'beforePut') {
@@ -1837,7 +1858,6 @@ for (const point of ['beforePut', 'afterPut', 'readback'])
 
 test('completion-first uniqueness does not override a newer incomplete reservation', async ({
   page,
-  context,
 }) => {
   const host = await pwaServer();
   try {
@@ -1863,8 +1883,7 @@ test('completion-first uniqueness does not override a newer incomplete reservati
     expect(
       staged.some((r) => r.body.kind === 'complete' && r.body.reservation === reserves[2].id),
     ).toBe(false);
-    await page.close();
-    const cold = await context.newPage();
+    const cold = await openAfterWorkerActivation(page);
     await disableHttpCache(cold);
     expect((await cold.goto(host.origin))!.fromServiceWorker()).toBe(true);
     await expect(
