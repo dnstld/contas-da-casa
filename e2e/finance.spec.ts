@@ -246,6 +246,13 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
   const totals = page.locator('dl');
   await expect(totals).toBeVisible();
+  const [expenses, income] = await Promise.all([
+    totals.getByText('Gastos', { exact: true }).boundingBox(),
+    totals.getByText('Entradas', { exact: true }).boundingBox(),
+  ]);
+  expect(expenses!.y).toBe(income!.y);
+  expect(expenses!.x).toBeLessThan(income!.x);
+  expect((await totals.boundingBox())!.height).toBeLessThan(60);
   const chooser = page.getByRole('button', { name: /Selecionar período/ });
   const wallet = page.getByRole('combobox', { name: 'Carteira ativa' });
   expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
@@ -291,6 +298,7 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
     navbar.getByRole('navigation', { name: 'Menu principal' }).getByRole('button'),
   ).toHaveText(menuLabels);
   await expect(navbar.getByRole('button', { name: 'Nova transação' })).toBeVisible();
+  expect((await totals.boundingBox())!.height).toBeLessThan(60);
   expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
   expect(
     (await page.getByRole('main', { name: 'Transações' }).boundingBox())!.width,

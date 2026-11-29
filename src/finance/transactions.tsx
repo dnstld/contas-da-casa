@@ -1,6 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   dayLabel,
   memberName,
@@ -13,6 +14,9 @@ import {
 } from './model';
 
 const transactionCardContent = 'flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left';
+const totalsRow = 'mb-2 grid shrink-0 grid-cols-2 gap-x-3 border-b pb-2';
+const totalLabel = 'text-xs text-muted-foreground';
+const totalAmount = 'text-xl font-bold tabular-nums wrap-anywhere';
 
 function initials(name?: string | null) {
   const words = (name ?? '').trim().split(/\s+/);
@@ -36,18 +40,31 @@ export function Totals({
   const totals = { expense: 0, income: 0 };
   for (const category of categories) totals[category.type] += summary.get(category.id)?.amount ?? 0;
   return (
-    <dl className="mb-2 space-y-2 border-b pb-4">
+    <dl className={totalsRow}>
       <div>
-        <dt className="text-sm text-muted-foreground">Gastos</dt>
-        <dd className="text-3xl font-bold tabular-nums">{money(totals.expense, currency)}</dd>
+        <dt className={totalLabel}>Gastos</dt>
+        <dd className={totalAmount}>{money(totals.expense, currency)}</dd>
       </div>
-      <div>
-        <dt className="text-sm text-muted-foreground">Entradas</dt>
-        <dd className="text-lg font-bold text-positive tabular-nums">
-          {money(totals.income, currency)}
-        </dd>
+      <div className="text-right">
+        <dt className={totalLabel}>Entradas</dt>
+        <dd className={`${totalAmount} text-positive`}>{money(totals.income, currency)}</dd>
       </div>
     </dl>
+  );
+}
+
+export function TotalsSkeleton() {
+  return (
+    <div className={totalsRow} aria-hidden="true">
+      <div className="grid content-start gap-2">
+        <Skeleton className="h-3 w-12 max-w-full" />
+        <Skeleton className="h-6 w-28 max-w-full" />
+      </div>
+      <div className="grid content-start justify-items-end gap-2">
+        <Skeleton className="h-3 w-14 max-w-full" />
+        <Skeleton className="h-6 w-28 max-w-full" />
+      </div>
+    </div>
   );
 }
 

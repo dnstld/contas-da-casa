@@ -4,7 +4,7 @@ import type { CurrentProfile } from '@/profile/currentProfile';
 import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
 import { readTransactions, readWalletData, readWallets } from './data';
-import { FinanceLoading, TotalsSkeleton } from './loading';
+import { FinanceLoading } from './loading';
 import {
   periodRange,
   viewLabels,
@@ -15,7 +15,7 @@ import {
 } from './model';
 import { FinanceState, LoadError } from './state';
 import { TransactionForm } from './transaction-form';
-import { Totals, TransactionList } from './transactions';
+import { Totals, TotalsSkeleton, TransactionList } from './transactions';
 import { useOnline, useResource } from './use-resource';
 import { Wallets } from './wallets';
 

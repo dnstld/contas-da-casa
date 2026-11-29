@@ -2,17 +2,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { LoadingStatus, Skeleton } from '@/components/ui/skeleton';
 import type { View } from './model';
 
-export function TotalsSkeleton() {
-  return (
-    <div className="mb-2 grid justify-items-start gap-2 border-b pb-4" aria-hidden="true">
-      <Skeleton className="h-5 w-14" />
-      <Skeleton className="h-9 w-32" />
-      <Skeleton className="h-5 w-16" />
-      <Skeleton className="h-7 w-24" />
-    </div>
-  );
-}
-
 export function FinanceLoading({ message, view }: { message: string; view: View }) {
   if (view === 'transactions') {
     return (
