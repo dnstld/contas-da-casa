@@ -12,32 +12,36 @@
 }
 
 @theme inline {
-  --color-background: #0f1816;
-  --color-foreground: #edf5f0;
-  --color-primary: #a6efcf;
-  --color-primary-foreground: #102920;
-  --color-muted: #253a33;
-  --color-muted-foreground: #b1c6bc;
-  --color-border: #354a42;
+  --color-background: oklch(0.145 0 0);
+  --color-foreground: oklch(0.985 0 0);
+  --color-primary: oklch(0.922 0 0);
+  --color-primary-foreground: oklch(0.205 0 0);
+  --color-muted: oklch(0.269 0 0);
+  --color-muted-foreground: oklch(0.708 0 0);
+  --color-border: oklch(1 0 0 / 10%);
   --radius: 0.75rem;
-  --color-card: #172521;
+  --color-card: oklch(0.205 0 0);
   --color-card-foreground: var(--color-foreground);
-  --color-popover: #1c2d27;
+  --color-popover: var(--color-card);
   --color-popover-foreground: var(--color-foreground);
   --color-accent: var(--color-muted);
   --color-accent-foreground: var(--color-foreground);
   --color-secondary: var(--color-muted);
   --color-secondary-foreground: var(--color-foreground);
-  --color-input: var(--color-border);
-  --color-destructive: #ffa4af;
+  --color-input: oklch(1 0 0 / 15%);
+  --color-destructive: oklch(0.704 0.191 22.216);
   --color-positive: #9ae8bc;
   --color-positive-surface: #204237;
   --color-negative-surface: #452a33;
-  --color-ring: #7bc6aa;
+  --color-ring: oklch(0.556 0 0);
   --font-google: 'Google Sans', Arial, sans-serif;
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
   html {
     color-scheme: dark;
     background: var(--color-background);

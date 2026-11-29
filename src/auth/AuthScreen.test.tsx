@@ -5,7 +5,6 @@ import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from './AuthProvider';
 import { AuthScreen } from './AuthScreen';
-import { Shell } from '@/components/Shell';
 import { initializeI18n } from '@/i18n';
 import { authMock, deferred } from '../../test/authMock';
 import { syntheticSession } from '../../test/session';
@@ -19,9 +18,7 @@ async function setup(mock = authMock()) {
   render(
     <I18nextProvider i18n={instance}>
       <AuthProvider client={mock.client}>
-        <Shell>
-          <AuthScreen />
-        </Shell>
+        <AuthScreen />
       </AuthProvider>
     </I18nextProvider>,
   );
@@ -48,7 +45,9 @@ describe('authentication screen', () => {
       options: { redirectTo: `${location.origin}/auth/callback`, scopes: 'openid email profile' },
     });
     expect(screen.getByRole('button')).toBeDisabled();
-    expect(screen.getByRole('heading')).toHaveTextContent('Contas da casa');
+    expect(screen.getByRole('heading', { name: 'Contas da casa' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Bem-vindo de volta' })).toBeVisible();
+    expect(screen.getByText('Faça login com sua conta do Google')).toBeVisible();
   });
 
   it('recovers from sign-in failure without echoing diagnostics', async () => {

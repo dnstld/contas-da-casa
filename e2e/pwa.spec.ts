@@ -148,8 +148,8 @@ test('manifest diagnostics, standalone metadata and no service-worker support fa
     expect(JSON.parse(manifest.data!)).toMatchObject({
       id: '/',
       name: 'Contas da casa',
-      theme_color: '#0f1816',
-      background_color: '#0f1816',
+      theme_color: '#0a0a0a',
+      background_color: '#0a0a0a',
     });
     expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
     await page.emulateMedia({ colorScheme: 'light' });

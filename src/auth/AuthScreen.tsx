@@ -1,4 +1,3 @@
-import { ContasMark } from '@/components/ContasMark';
 import { Shell } from '@/components/Shell';
 import { FinanceWorkspace } from '@/finance/workspace';
 import { PwaFeedback } from '@/pwa/PwaFeedback';
@@ -8,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { isCurrentAuthGeneration } from './generation';
 import { useAuth } from './context';
 import { Feedback } from './Feedback';
-import { GoogleSignInButton } from './GoogleSignInButton';
+import { LoginForm } from './LoginForm';
 import { authenticationAllowed } from '@/lib/deployment';
 import { useCurrentProfile } from '@/profile/useCurrentProfile';
 
@@ -124,16 +123,13 @@ export function AuthScreen() {
       />
     );
   return (
-    <Shell>
-      <ContasMark alt="" className="size-16 rounded-2xl shadow-sm" />
-      <h1 className="mb-4 text-4xl font-semibold tracking-tight">Contas da casa</h1>
-      <GoogleSignInButton />
+    <LoginForm>
       {message === 'offlineSignIn' && (
         <Button variant="outline" onClick={() => void signIn(true)}>
           {t(($) => $.common.connectionRetry)}
         </Button>
       )}
       <Feedback message={authenticationAllowed() ? message : 'previewAuthentication'} />
-    </Shell>
+    </LoginForm>
   );
 }
