@@ -299,7 +299,8 @@ test('hides a revoked wallet on focus and while reconnect checks are pending', a
     await expect(page.getByText('Você está offline', { exact: true })).toBeVisible();
     await context.setOffline(false);
     await requested.promise;
-    await expect(page.getByText('Carregando carteiras…')).toBeVisible();
+    const loading = page.getByRole('status').filter({ hasText: 'Carregando carteiras…' });
+    await expect(loading.locator('[data-slot="skeleton"]').first()).toBeVisible();
     await expect(page.getByText('Feira', { exact: true })).toHaveCount(0);
     auth.finance.wallets.splice(0, 1);
   } finally {

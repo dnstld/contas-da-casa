@@ -1,6 +1,30 @@
 import { test, expect } from './fixtures';
 import { callbackPaths } from '../test/callbackPaths';
 
+test('renders the startup skeleton before the app script finishes loading', async ({ page }) => {
+  const release = Promise.withResolvers<void>();
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+    await release.promise;
+    await route.fallback();
+  });
+
+  await page.goto('/', { waitUntil: 'commit' });
+  const status = page.getByRole('status');
+  const skeleton = status.locator('[data-slot="skeleton"]').first();
+  try {
+    await expect(status).toContainText('Preparando seu espaço');
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton).toHaveCSS('animation-name', 'pulse');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(skeleton).toHaveCSS('animation-name', 'none');
+    await expect(page.getByRole('button')).toHaveCount(0);
+  } finally {
+    release.resolve();
+  }
+  await expect(page.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible();
+  await expect(status).toHaveCount(0);
+});
+
 for (const path of callbackPaths) {
   test(`authorized callback captures the code from ${path} and exchanges only once`, async ({
     page,

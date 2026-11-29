@@ -11,10 +11,28 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#0a0a0a" />
     <meta name="color-scheme" content="dark" />
+    <link rel="stylesheet" href="/src/index.css" />
     <title>Contas da casa · Sua conta</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="app-safe-area flex min-h-svh flex-col items-center justify-center bg-background">
+        <div class="w-full max-w-sm">
+          <h1 class="mb-6 flex items-center justify-center gap-2 text-base font-medium">
+            <img src="/icons/app-192.png" alt="" class="size-6 rounded-md" />
+            Contas da casa
+          </h1>
+          <div role="status" class="grid gap-6 rounded-xl border bg-card px-6 py-6 shadow-sm">
+            <span class="sr-only">Preparando seu espaço…</span>
+            <div class="grid justify-items-center gap-2" aria-hidden="true">
+              <div data-slot="skeleton" class="h-7 w-44 max-w-full"></div>
+              <div data-slot="skeleton" class="h-5 w-64 max-w-full"></div>
+            </div>
+            <div data-slot="skeleton" class="h-11 w-full" aria-hidden="true"></div>
+          </div>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

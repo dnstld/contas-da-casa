@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
 import { readTransactions, readWalletData, readWallets } from './data';
+import { FinanceLoading, TotalsSkeleton } from './loading';
 import { periodRange, type Period, type Transaction, type View, type Wallet } from './model';
 import { FinanceState, LoadError } from './state';
 import { TransactionForm } from './transaction-form';
@@ -115,6 +116,13 @@ export function FinanceWorkspace({
     list.retry();
   }
 
+  const loadingWallets = online && !list.error && !list.data;
+  const loadingRecords =
+    online &&
+    !!active &&
+    !details.error &&
+    !transactions.error &&
+    (!details.data || !transactions.data);
   const unavailable = !online ? (
     <FinanceState
       kind="offline"
@@ -124,9 +132,7 @@ export function FinanceWorkspace({
   ) : list.error ? (
     <LoadError retry={list.retry} />
   ) : !list.data ? (
-    <p role="status" className="py-5 text-sm text-muted-foreground">
-      Carregando carteiras…
-    </p>
+    <FinanceLoading message="Carregando carteiras…" view={view} />
   ) : !active ? (
     <FinanceState
       title="Nenhuma carteira"
@@ -138,9 +144,7 @@ export function FinanceWorkspace({
   ) : transactions.error ? (
     <LoadError retry={transactions.retry} />
   ) : !details.data || !transactions.data ? (
-    <p role="status" className="py-5 text-sm text-muted-foreground">
-      Carregando registros…
-    </p>
+    <FinanceLoading message="Carregando registros…" view={view} />
   ) : null;
 
   const ready = online && active && details.data && transactions.data;
@@ -181,6 +185,7 @@ export function FinanceWorkspace({
             currency={active.currency}
           />
         )}
+        {view === 'transactions' && (loadingWallets || loadingRecords) && <TotalsSkeleton />}
         <div className="finance-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {view === 'wallets' ? (
             <>

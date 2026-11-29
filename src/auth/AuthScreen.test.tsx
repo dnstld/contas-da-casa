@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -31,7 +31,9 @@ describe('authentication screen', () => {
     const read = deferred<Awaited<ReturnType<typeof mock.auth.getSession>>>();
     mock.auth.getSession.mockReturnValue(read.promise);
     await setup(mock);
-    expect(screen.getByRole('status')).toHaveTextContent('Preparando seu espaço');
+    const loading = screen.getByRole('status');
+    expect(loading).toHaveTextContent('Preparando seu espaço');
+    expect(loading.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     await act(async () => read.resolve({ data: { session: null }, error: null }));
     expect(screen.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible();
@@ -116,7 +118,10 @@ describe('authentication screen', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Saindo…' })).toBeDisabled();
     await act(async () => signOut.resolve({ error: { message: 'private diagnostic' } }));
-    expect(await screen.findByText('Carregando seu perfil…')).toHaveAttribute('role', 'status');
+    const profileCard = screen.getByRole('region', { name: 'Seu perfil' });
+    expect(await within(profileCard).findByRole('status')).toHaveTextContent(
+      'Carregando seu perfil…',
+    );
     expect(screen.queryByRole('heading', { name: 'Test Person' })).not.toBeInTheDocument();
     expect(mock.auth.getUser).toHaveBeenCalledTimes(2);
     expect(mock.profile.maybeSingle).toHaveBeenCalledTimes(2);
@@ -153,7 +158,9 @@ describe('authentication screen', () => {
     });
     mock.auth.getSession.mockResolvedValue({ data: { session }, error: null });
     await setup(mock);
-    expect(await screen.findByRole('heading')).toHaveTextContent('<script>synthetic()</script>');
+    expect(
+      await screen.findByRole('heading', { name: '<script>synthetic()</script>' }),
+    ).toBeVisible();
     expect(document.querySelector('script')).toBeNull();
     expect(await screen.findByRole('img', { name: 'Foto de perfil indisponível' })).toBeVisible();
   });
@@ -164,7 +171,10 @@ describe('authentication screen', () => {
     mock.auth.getSession.mockResolvedValue({ data: { session: syntheticSession() }, error: null });
     mock.profile.maybeSingle.mockReturnValue(profile.promise);
     await setup(mock);
-    expect(await screen.findByText('Carregando seu perfil…')).toHaveAttribute('role', 'status');
+    const profileCard = await screen.findByRole('region', { name: 'Seu perfil' });
+    expect(await within(profileCard).findByRole('status')).toHaveTextContent(
+      'Carregando seu perfil…',
+    );
     expect(screen.getByText('person@example.test')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Sair' })).toBeEnabled();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();

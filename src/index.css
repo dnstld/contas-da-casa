@@ -69,6 +69,12 @@
   padding-right: max(1rem, env(safe-area-inset-right));
 }
 
+@layer components {
+  [data-slot='skeleton'] {
+    @apply rounded-md bg-accent motion-safe:animate-pulse;
+  }
+}
+
 @media (display-mode: standalone) {
   .app-safe-area {
     min-height: 100svh;

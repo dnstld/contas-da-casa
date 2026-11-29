@@ -4,10 +4,11 @@ import { PwaFeedback } from '@/pwa/PwaFeedback';
 import { useTranslation } from 'react-i18next';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { LoadingStatus, Skeleton } from '@/components/ui/skeleton';
 import { isCurrentAuthGeneration } from './generation';
 import { useAuth } from './context';
 import { Feedback } from './Feedback';
-import { LoginForm } from './LoginForm';
+import { LoginForm, LoginSkeleton } from './LoginForm';
 import { authenticationAllowed } from '@/lib/deployment';
 import { useCurrentProfile } from '@/profile/useCurrentProfile';
 
@@ -23,11 +24,7 @@ export function AuthScreen() {
     enabled: status === 'ready' && pending !== 'signOut',
   });
   if (!user && status === 'initializing')
-    return (
-      <Shell>
-        <p role="status">{t(($) => $.auth.loading)}</p>
-      </Shell>
-    );
+    return <LoginSkeleton message={t(($) => $.auth.loading)} />;
   if (!user && status === 'error')
     return (
       <Shell>
@@ -76,7 +73,13 @@ export function AuthScreen() {
                 <h1 className="w-full break-words text-2xl font-semibold tracking-tight">{name}</h1>
               )}
               {currentProfile.status === 'loading' && !profile && (
-                <p role="status">{t(($) => $.profile.loading)}</p>
+                <LoadingStatus
+                  message={t(($) => $.profile.loading)}
+                  className="grid w-full justify-items-center gap-5"
+                >
+                  <Skeleton className="size-10 rounded-full" />
+                  <Skeleton className="h-8 w-40 max-w-full" />
+                </LoadingStatus>
               )}
               {currentProfile.status === 'missing' && (
                 <p role="status">{t(($) => $.profile.missing)}</p>

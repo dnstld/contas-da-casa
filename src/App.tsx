@@ -1,6 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Shell } from './components/Shell';
 import { AuthProvider } from './auth/AuthProvider';
 import { AuthScreen } from './auth/AuthScreen';
 import { AuthCallback } from './auth/AuthCallback';
@@ -26,14 +25,7 @@ export default function App({ client }: { client?: SupabaseClient }) {
     <AuthProvider client={client}>
       <Routes>
         <Route path="/" element={<AuthScreen />} />
-        <Route
-          {...callbackRoute}
-          element={
-            <Shell>
-              <AuthCallback />
-            </Shell>
-          }
-        />
+        <Route {...callbackRoute} element={<AuthCallback />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AuthProvider>
