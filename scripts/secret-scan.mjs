@@ -57,7 +57,7 @@ const inventory = run('git', ['ls-files', '--cached', '--others', '--exclude-sta
   .filter(Boolean);
 const staging = mkdtempSync(join(tmpdir(), 'spendspacey-secret-scan-'));
 try {
-  // Scan the complete proposed file inventory, including untracked OpenSpec files.
+  // Scan the complete proposed file inventory, including untracked files.
   // Dependencies, ignored local configuration, and traces are not PR candidates.
   for (const path of inventory) {
     assert(lstatSync(path).isFile(), `Review non-file inventory entry before scanning: ${path}`);

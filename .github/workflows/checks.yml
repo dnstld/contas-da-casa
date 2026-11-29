@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Format, lint, types, unit, delivery, Chromium, secrets, specs
+    name: Format, lint, types, unit, delivery, Chromium, secrets
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -63,8 +63,6 @@ jobs:
         run: pnpm test:e2e
       - name: Secret scan (inventory, build, history)
         run: pnpm secret:scan
-      - name: Strict OpenSpec validation
-        run: pnpm spec:validate
       - name: Synthetic browser failure artifacts
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

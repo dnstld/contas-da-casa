@@ -84,7 +84,6 @@ Node **24.21.0**, pnpm **10.27.0**, Playwright **1.64.1**; dependency lockfile u
 | Builds                                                  | Local test plus production, preview and unclassified Pages variants passed                     |
 | Manifest / inventory / integrity / recovery             | Passed, 11 exact assets per build; exact CSP and worker implementation identity                |
 | Versioned worker fixtures                               | Corrected v1/v2 and actual 069dbc50 predecessor built successfully                             |
-| Strict OpenSpec                                         | **7 passed, 0 failed**; existing informational notices unchanged                               |
 | Formatting / secrets / exact-head Linux / Pages preview | Formatting and pinned Gitleaks inventory/build/history scans passed; CI/preview evidence below |
 
 The pinned Ubuntu 24.04 job runs the repeated deterministic matrix before the
@@ -93,7 +92,7 @@ full unit/browser/build checks. Implementation commit
 [Linux run 39648317658](https://github.com/dnstld/spendspacey/actions/runs/39648317658)
 on its first attempt: 800 matrix executions, 528 unit/component tests, 57 Chromium
 tests, frozen install, formatting/lint/types, all configuration/build/inventory/
-recovery/update/rollback/cutover/cleanup checks, secret scanning and strict OpenSpec.
+recovery/update/rollback/cutover/cleanup checks, and secret scanning.
 Tasks **2.2 and 3.1 were reopened and re-completed only after this evidence passed**.
 At that isolated correction handoff progress was **6/9**, with **3.2–3.4 unchecked**;
 this is historical, superseded by the reconciled 8/9 acceptance state below. The change remains
@@ -152,7 +151,6 @@ The archived/synchronized/accepted predecessor remains satisfied; see
 | Real worker build fixtures                          | Passed complete corrected v1/v2 and the actual archived **069dbc50** source/build pipeline                                                                                                        |
 | Full Chromium suite                                 | **57 passed**: 26 PWA/update/recovery/cutover tests and 31 inherited Auth/origin/preview tests                                                                                                    |
 | Repository / generated builds / Git history secrets | Passed pinned Gitleaks scans with redaction; synthetic artifacts only                                                                                                                             |
-| Strict OpenSpec                                     | **7 passed, 0 failed**; existing informational future/superseded delta notices remain                                                                                                             |
 | Git whitespace                                      | Passed                                                                                                                                                                                            |
 
 The local results above are implementation evidence. The distinct post-merge hosted
@@ -280,11 +278,11 @@ identical Git tree `a2b76d38849f03f65a7ae975b4ea879902083158`.
 [Accepted-head CI](https://github.com/dnstld/spendspacey/actions/runs/39473059167)
 passed. The merge workflow history is preserved separately:
 
-| Attempt                                                                        | Outcome                             | Sanitized evidence                                                                                                                                                             |
-| ------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [1](https://github.com/dnstld/spendspacey/actions/runs/39474487087/attempts/1) | Failed                              | 447/448 unit tests passed; cancellation expected `cancelled`, received `timed-out` at `src/pwa/generations.test.ts:366`; later checks skipped                                  |
-| [2](https://github.com/dnstld/spendspacey/actions/runs/39474487087/attempts/2) | Cancelled overall; unit step failed | Pre-existing attempt discovered before this session's rerun; logs confirm the same assertion, 447/448 unit tests; later checks skipped                                         |
-| [3](https://github.com/dnstld/spendspacey/actions/runs/39474487087/attempts/3) | **Success**                         | One failed-job rerun requested in this session, unchanged merge; 448/448 unit tests in 20 files, 57/57 Chromium tests, secret scan passed, strict OpenSpec 7 passed / 0 failed |
+| Attempt                                                                        | Outcome                             | Sanitized evidence                                                                                                                            |
+| ------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [1](https://github.com/dnstld/spendspacey/actions/runs/39474487087/attempts/1) | Failed                              | 447/448 unit tests passed; cancellation expected `cancelled`, received `timed-out` at `src/pwa/generations.test.ts:366`; later checks skipped |
+| [2](https://github.com/dnstld/spendspacey/actions/runs/39474487087/attempts/2) | Cancelled overall; unit step failed | Pre-existing attempt discovered before this session's rerun; logs confirm the same assertion, 447/448 unit tests; later checks skipped        |
+| [3](https://github.com/dnstld/spendspacey/actions/runs/39474487087/attempts/3) | **Success**                         | One failed-job rerun requested in this session, unchanged merge; 448/448 unit tests in 20 files, 57/57 Chromium tests, secret scan passed     |
 
 **Successful rerun evidence (2026-10-20):** workflow **Application checks**, URL
 **https://github.com/dnstld/spendspacey/actions/runs/39474487087**, attempt **3**,
@@ -547,12 +545,6 @@ branch `docs/accept-installable-offline-shell`, HEAD
 `docs/installable-offline-shell.md` and the active change's `tasks.md` were modified,
 all unstaged; there were no staged/untracked files. Original diff: **464 insertions,
 35 deletions**, 3 files. Task checkboxes were **8/9**, only 3.4 unchecked.
-
-Reproducible original diff command:
-
-```sh
-git diff --binary --full-index --no-ext-diff --no-color -- docs/installable-offline-shell-verification.md docs/installable-offline-shell.md openspec/changes/installable-offline-shell/tasks.md
-```
 
 Original diff SHA-256:
 `142e7b6d6b69ddbf8ee799d7eaf7b824e92f872a2f3caa4500a73252699eca53`.
@@ -859,8 +851,7 @@ failures requiring investigation. Phone developer tooling, cache mutation and
 Auth/session/private-data inspection remain forbidden.
 
 Node 24.21.0/pnpm 10.27.0 were used. Full formatting, lint, application/worker
-types and Git whitespace checks passed; strict OpenSpec passed **7/7** with the
-existing informational future/superseded-delta notices unchanged.
+types and Git whitespace checks passed.
 Detailed local logs are `.cache/p2-full-unit.log`, `.cache/p2-lint.log`,
 `.cache/p2-types.log`, `.cache/p2-version-fixtures.log` and
 `.cache/p2-waiting-browser.log`. Earlier evidence and safety copies are retained.
@@ -1857,7 +1848,7 @@ Local final verification passed with Node 24.21.0 / pnpm 10.27.0:
 | Build/delivery                                  | Local test plus production/preview/unclassified Pages variants passed; manifest/icons, exact 11-resource inventory/integrity, routing/headers/CSP passed |
 | Recovery/update/repair/rollback/cutover/cleanup | Passed in mapped deterministic/component/browser suites; no physical-device pass inferred                                                                |
 | Secret scan                                     | Proposed source inventory, all local/Pages artifacts and Git history passed                                                                              |
-| Strict OpenSpec / whitespace                    | 7/7 items; `git diff --check` passed                                                                                                                     |
+| Git whitespace | `git diff --check` passed |
 
 CI and deployed-preview results belong to the implementation draft PR's exact-head
 checks and review report. A preview check is authorized only after the local gates
@@ -1901,7 +1892,7 @@ Verification results for this correction are recorded below after execution.
 | Builds/configuration                                                                        | Separate development test plus local, production, preview and unclassified Pages variants; 46 unsafe configuration builds rejected; v1/v2 and actual 069dbc50/611994f/fabde5f archived baselines built                                                     |
 | Static delivery                                                                             | All 11 inventory resources, MIME/size/revision/SHA-256, manifest/decoded icons, worker identity, headers/CSP/callback, update/repair/rollback/cutover/cleanup checks passed                                                                                |
 | Secrets                                                                                     | 177 candidate files, local/Pages build outputs and Git history scanned; no leaks                                                                                                                                                                           |
-| OpenSpec/whitespace                                                                         | Strict validation 7 passed/0 failed; existing archive-advisory information is not archive approval; whitespace clean                                                                                                                                       |
+| Git whitespace | `git diff --check` passed |
 
 Prototype test failures were investigated rather than retried into a pass: native worker stopped-state and observed activation-persistence rejection replaced lifecycle timing guesses; the same-global fixture explicitly advances its virtual cooldown; hanging-operation tests await actual lock settlement and explicitly fire deadlines rather than using elapsed CPU time. The final matrix and full browser suite each completed with no retries.
 
@@ -1937,7 +1928,7 @@ Local final results (all test runners configured without retries):
 | Full Chromium/Auth/origin/PWA suite     | **79 passed**, retries **0**; ten new real-worker candidate/completion/supersession/persistent-process regressions                                                                                                                                                                       |
 | Supplemental disposable WebKit          | **27.2**: original four persistent-profile lifetimes plus three lifetimes per locale for completion-first failed-install/retry, online adoption and offline cold launch; working bound application, predecessor binding retained, zero unexpected requests; not physical iPhone evidence |
 | Build/configuration/delivery            | Local development, production, preview and unclassified builds; 46 unsafe URL/Pages configurations rejected; 17 exact published entries per variant, manifest/icons and 11-resource inventory/MIME/bytes/integrity, delivery/cache/security/CSP checks passed                            |
-| Static quality                          | Formatting, lint, application/worker types, whitespace and strict OpenSpec validation passed (7 items; existing unrelated archive advisories remain informational)                                                                                                                       |
+| Static quality                          | Formatting, lint, application/worker types, and whitespace checks passed                                                                                                                       |
 | Secrets                                 | Pinned checksum-verified Gitleaks 8.30.1: repository candidates, local/Pages/version builds and Git history, no leaks                                                                                                                                                                    |
 
 Prototype failures were investigated, not retried into acceptance: the test hook’s asynchronous injection was made single-shot; the repair-history fixture damages both usable generations to request an actual repair; the Portuguese repair button uses its existing exact localized label. An abrupt-process fixture first establishes locale durably through a prior normal lifetime. A separate overlapping local browser run encountered the shared port already in use; Chromium and WebKit were subsequently executed sequentially. The final full Chromium suite and deterministic matrices passed without retries.
@@ -2067,8 +2058,7 @@ The clean baseline **passed the approved physical checklist**. The absent safe n
 reload control uses the PM-approved combined evidence route and is not an unresolved
 physical-reload blocker. Task 3.4 is marked complete only after these exact results
 are recorded; the original dirty acceptance checkout remains an untouched 8/9 backup.
-The current closure branch is **9/9**. Synchronize final requirements and archive
-this change; leave successor phases planning-only and the review PR unmerged.
+The fresh-install acceptance was complete at **9/9**.
 
 ### Forward financial-data requirement retained
 
@@ -2118,7 +2108,7 @@ and synthetic/disposable contexts only:
 | Manifest/inventory/integrity                            | Manifest and icons, all **11** static resources, MIME/bytes/revisions/integrity and worker identity checks passed                                                                                                    |
 | Recovery/update/repair/rollback/cutover/cleanup/privacy | Full deterministic and disposable browser coverage passed; no new physical fault or controller-identity pass inferred                                                                                                |
 | Secret scanning                                         | Checksum-verified Gitleaks **8.30.1**: proposed file inventory, local/Pages/version build artifacts and Git history, no leaks                                                                                        |
-| Links / whitespace / OpenSpec                           | All local documentation links resolve; whitespace clean; strict validation **7 passed / 0 failed**, with only existing superseded-plan advisories                                                                    |
+| Links / whitespace                                      | All local documentation links resolved and whitespace checks passed                                                                                                                                                  |
 
 A supplemental identity-probe failure was investigated and retained: the probe
 received a message while the native active worker was still `activating`, a state
@@ -2132,14 +2122,7 @@ passed. This is a test-harness timing correction, not a product or phone fix.
 Production runtime source is unchanged from main: no application/worker/build/public
 code, dependencies, production configuration or CI workflow changes. The only code
 changes are the ported component tests and the supplemental identity verification
-script. Successor plans remain unstarted; two newly synchronized recovery/callback
-scenarios were retained in the offline-profile delta so it cannot later drop them.
-The durable specs contain all **16 installable-app requirements** and the two
-modified/two added user-auth requirements; its existing Purpose and unrelated
-requirements are preserved. All **9/9** tasks are archived at
-[2026-10-29-installable-offline-shell](../openspec/changes/archive/2026-10-29-installable-offline-shell/tasks.md).
-Spec synchronization was verified before the archive CLI used `--skip-specs` to
-avoid applying an already-completed sync twice.
+script. All **9/9** offline shell acceptance tasks were complete.
 
 Exact closure commit/PR and remote CI identities/results belong to the review PR
 and final handoff; this local record does not invent them before publication.
