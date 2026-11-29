@@ -35,6 +35,7 @@ test('preserves a transaction draft through item autofill, a failed save, and du
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
   const add = page.getByRole('button', { name: 'Nova transação', exact: true });
   await add.click();
+  await expect(page.getByRole('dialog', { name: 'Nova transação' })).toHaveCSS('bottom', '0px');
   await page.getByRole('button', { name: 'Mercado', exact: true }).click();
   await page.getByRole('button', { name: 'Ana', exact: true }).click();
   await page.getByRole('button', { name: 'Compras', exact: true }).click();
@@ -69,28 +70,34 @@ test('deletes an existing personal wallet only while the caller is its sole memb
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
   await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
-  await expect(
-    page.getByRole('form', { name: 'Gerenciar Família' }).getByText('Carteira ativa'),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByRole('form', { name: 'Gerenciar Família' })
-      .getByRole('button', { name: 'Excluir carteira' }),
-  ).toHaveCount(0);
+  await expect(page.getByText('Carteira ativa', { exact: true })).toBeVisible();
+  const editFamily = page.getByRole('button', { name: 'Editar Família' });
+  await editFamily.click();
+  const editor = page.getByRole('dialog', { name: 'Editar carteira' });
+  await expect(editor).toHaveCSS('bottom', '0px');
+  await expect(editor.getByRole('button', { name: 'Excluir carteira' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(editFamily).toBeFocused();
+  await page.getByRole('button', { name: 'Editar Viagem', exact: true }).click();
   const inactive = page.getByRole('form', { name: 'Gerenciar Viagem' });
   await expect(inactive.getByRole('button', { name: 'Excluir carteira' })).toBeVisible();
   await inactive.getByLabel('Nome da carteira').fill('Viagem de férias');
   await inactive.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByRole('form', { name: 'Gerenciar Viagem de férias' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Editar Viagem de férias' })).toBeVisible();
+  await expect(editor).toBeHidden();
   await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Família');
   await page.getByRole('button', { name: 'Nova carteira' }).click();
+  await expect(page.getByRole('dialog', { name: 'Nova carteira' })).toHaveCSS('bottom', '0px');
   const creation = page.getByRole('form', { name: 'Criar carteira' });
   await expect(creation.getByRole('combobox', { name: 'Moeda' })).toHaveText('BRL');
   await creation.getByLabel('Nome da carteira').fill('Poupança');
   await creation.getByRole('button', { name: 'Criar carteira' }).click();
   await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Poupança');
+  await page.getByRole('button', { name: 'Editar Poupança' }).click();
   const newWallet = page.getByRole('form', { name: 'Gerenciar Poupança' });
   await expect(newWallet.getByLabel('Moeda')).toHaveAttribute('readonly', '');
+  await newWallet.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Editar Viagem de férias' }).click();
   const preferences = page.getByRole('form', { name: 'Gerenciar Viagem de férias' });
   expect(auth.finance.wallets).toHaveLength(4);
   const wallet = auth.finance.wallets.find((value) => value.id === 'dollars')!;
@@ -108,8 +115,29 @@ test('deletes an existing personal wallet only while the caller is its sole memb
   await confirm.click();
   await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Poupança');
   await expect(preferences).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Editar Viagem de férias' })).toHaveCount(0);
   expect(auth.finance.wallets).toHaveLength(3);
   expect(auth.finance.rows).not.toContain(transaction);
+});
+
+test('creates and edits categories in bottom sheets on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  await page.getByRole('button', { name: 'Nova categoria' }).click();
+  const create = page.getByRole('dialog', { name: 'Nova categoria' });
+  await expect(create).toHaveCSS('bottom', '0px');
+  await create.getByLabel('Nome da categoria').fill('Educação');
+  await create.getByRole('button', { name: 'Criar categoria' }).click();
+  const editButton = page.getByRole('button', { name: 'Editar Educação' });
+  await editButton.click();
+  const edit = page.getByRole('dialog', { name: 'Editar categoria' });
+  await expect(edit).toHaveCSS('bottom', '0px');
+  await expect(edit.getByLabel('Nome da categoria')).toHaveValue('Educação');
+  await edit.getByLabel('Nome da categoria').fill('Cursos');
+  await edit.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('heading', { name: 'Cursos' })).toBeVisible();
 });
 
 test('keeps the signed-in workspace and blocks API writes while offline', async ({

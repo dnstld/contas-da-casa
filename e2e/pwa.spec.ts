@@ -154,7 +154,7 @@ test('manifest diagnostics, standalone metadata and no service-worker support fa
     expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 24, 22)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'oklch(0.145 0 0)');
     expect(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')).toBe(
       '/icons/apple-touch-icon.png',
     );

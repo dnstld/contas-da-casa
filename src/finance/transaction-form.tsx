@@ -2,15 +2,15 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ChevronRight, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { CategoryForm, KindTabs } from './categories';
 import { checked, readDuplicates } from './data';
 import {
@@ -273,25 +273,21 @@ export function TransactionForm({
   }[step];
   if (online && !authorized) return null;
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(open) => {
         if (!open && !pending.current) close();
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[90dvh] overflow-y-auto"
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
+      <SheetContent onCloseAutoFocus={(event) => event.preventDefault()}>
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>
             {step === 'duplicate'
               ? 'Já existe um registro com a mesma data, categoria e valor.'
               : wallet.name}
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
         {!online && (
           <p role="status" className="text-sm text-muted-foreground">
             Você está offline. Reconecte-se para salvar alterações.
@@ -669,7 +665,7 @@ export function TransactionForm({
             </div>
           </>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
