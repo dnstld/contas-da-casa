@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { CurrentProfile } from '@/profile/currentProfile';
 import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
 import { readTransactions, readWalletData, readWallets } from './data';
@@ -17,12 +18,14 @@ export function FinanceWorkspace({
   client,
   userId,
   account,
+  profile,
   connected = true,
   accountIsCurrent,
 }: {
   client: SupabaseClient;
   userId: string;
   account: ReactNode;
+  profile: CurrentProfile | null;
   connected?: boolean;
   accountIsCurrent: () => boolean;
 }) {
@@ -70,9 +73,17 @@ export function FinanceWorkspace({
       [activeId, client],
     ),
   );
-  const members = details.data?.members.filter((member) =>
-    active?.memberIds.includes(member.user_id),
-  );
+  const members = details.data?.members
+    .filter((member) => active?.memberIds.includes(member.user_id))
+    .map((member) =>
+      profile?.id === member.user_id
+        ? {
+            ...member,
+            display_name: profile.displayName ?? member.display_name,
+            avatar_url: profile.avatarUrl ?? member.avatar_url,
+          }
+        : member,
+    );
   const transactions = useResource(
     activeId ? `${access.epoch}:${activeId}:${start}:${end}` : null,
     online,

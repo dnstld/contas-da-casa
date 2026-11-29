@@ -1,6 +1,41 @@
 import { test, expect } from './fixtures';
 import { familyMember, owner, thirdMember } from './finance-data';
 
+test('transaction cards show the beneficiary or creator avatar and fall back to initials', async ({
+  page,
+  auth,
+}) => {
+  auth.finance.wallets[0].memberIds.push(thirdMember);
+  auth.finance.rows[0].on_behalf_of = familyMember;
+  auth.finance.rows[0].updated_by = thirdMember;
+  auth.finance.rows.push({
+    ...auth.finance.rows[0],
+    id: 'unsafe-avatar',
+    on_behalf_of: thirdMember,
+    description: 'Material escolar',
+  });
+  auth.finance.avatarUrls[thirdMember] = 'javascript:synthetic()';
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  const expense = page.getByRole('button', { name: /Mercado Feira/ });
+  await expect(expense.locator('img')).toHaveAttribute(
+    'src',
+    'https://images.example.test/avatar.png',
+  );
+  await expect(expense).toContainText('editado por Bruno');
+  const income = page.getByRole('button', { name: /Salário Test Person/ });
+  await expect(income.locator('img')).toHaveAttribute(
+    'src',
+    'https://images.example.test/profile.png',
+  );
+  const fallback = page.getByRole('button', { name: /Mercado Material escolar/ });
+  await expect(fallback.locator('[data-slot="avatar-fallback"]')).toHaveText('BR');
+  await expect(fallback.locator('img')).toHaveCount(0);
+  await expense.click();
+  await expect(page.getByRole('dialog', { name: 'Editar transação' })).toBeVisible();
+});
+
 test('reviews periods and category activity using the same wallet and date range', async ({
   page,
 }) => {
@@ -212,6 +247,8 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   const totals = page.locator('dl');
   await expect(totals).toBeVisible();
   const chooser = page.getByRole('button', { name: /Selecionar período/ });
+  const wallet = page.getByRole('combobox', { name: 'Carteira ativa' });
+  expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
   const navbar = page.getByRole('banner');
   const before = await Promise.all([
     chooser.boundingBox(),
@@ -254,6 +291,7 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   await expect(menuSheet).toBeHidden();
   await expect(navbar.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
   await expect(navbar.getByRole('button', { name: 'Nova transação' })).toBeVisible();
+  expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
   expect(
     (await page.getByRole('main', { name: 'Transações' }).boundingBox())!.width,
   ).toBeLessThanOrEqual(480);

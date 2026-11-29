@@ -52,10 +52,11 @@ function PeriodPicker({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          className="min-h-11 shrink-0"
+          className="min-h-11 w-full min-w-0"
           aria-label={`Selecionar período, ${periodLabel(period)}`}
         >
-          <CalendarDays aria-hidden="true" /> {periodLabel(period)}
+          <CalendarDays aria-hidden="true" />
+          <span className="truncate">{periodLabel(period)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] space-y-4">
@@ -126,10 +127,10 @@ export function FinanceFilters({
 }) {
   if (!active && view === 'wallets') return null;
   return (
-    <div className="finance-column flex shrink-0 items-center justify-end gap-2 pt-3">
+    <div className="finance-column grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 pt-3">
       {active && (
         <Select value={active.id} onValueChange={onWallet}>
-          <SelectTrigger className="min-h-11 min-w-0" aria-label="Carteira ativa">
+          <SelectTrigger className="min-h-11 w-full min-w-0" aria-label="Carteira ativa">
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper">

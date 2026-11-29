@@ -1,10 +1,14 @@
--- Run after the Contas migrations and the Spendspacey wallet migration
+-- Run after the Contas and Spendspacey migrations
 -- on a disposable database. The test transaction rolls back all fixtures.
 begin;
 
 insert into auth.users (id, email) values
   ('10000000-0000-4000-8000-000000000001', 'owner@example.test'),
   ('10000000-0000-4000-8000-000000000002', 'member@example.test');
+
+update public.profiles
+set avatar_url = 'https://images.example.test/owner.png'
+where id = '10000000-0000-4000-8000-000000000001';
 
 do $$
 begin
@@ -83,6 +87,13 @@ begin
   end if;
   if (select count(*) from public.list_web_wallet_members(target_wallet)) <> 2 then
     raise exception 'Web roster did not return both current members';
+  end if;
+  if not exists (
+    select 1 from public.list_web_wallet_members(target_wallet)
+    where user_id = '10000000-0000-4000-8000-000000000001'
+      and avatar_url = 'https://images.example.test/owner.png'
+  ) then
+    raise exception 'Web roster did not expose the current co-member avatar';
   end if;
 end
 $$;

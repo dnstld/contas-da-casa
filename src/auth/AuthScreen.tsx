@@ -48,6 +48,7 @@ export function AuthScreen() {
       <FinanceWorkspace
         client={client}
         userId={user.id}
+        profile={profile}
         key={`${user.id}:${generation}`}
         connected={status === 'ready' && pending !== 'signOut'}
         accountIsCurrent={() => isCurrentAuthGeneration(client, generation)}

@@ -1,5 +1,6 @@
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import {
   dayLabel,
   memberName,
@@ -10,6 +11,17 @@ import {
   type Member,
   type Transaction,
 } from './model';
+
+const transactionCardContent = 'flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left';
+
+function initials(name?: string | null) {
+  const words = (name ?? '').trim().split(/\s+/);
+  const first = words[0];
+  if (!first) return '?';
+  return (
+    words.length === 1 ? first.slice(0, 2) : first[0] + words[words.length - 1][0]
+  ).toUpperCase();
+}
 
 export function Totals({
   rows,
@@ -63,16 +75,16 @@ export function TransactionList({
   const byCategory = new Map(categories.map((category) => [category.id, category]));
   const byMember = new Map(members.map((member) => [member.user_id, member]));
   return (
-    <div className="divide-y">
+    <div>
       {[...days].map(([date, transactions]) => (
         <section key={date} aria-label={dayLabel(date)} className="space-y-1 py-3">
           <h2 className="text-sm font-bold text-muted-foreground">{dayLabel(date)}</h2>
-          <ul className="divide-y divide-border/60">
+          <ul className="space-y-2">
             {transactions.map((item) => {
               const category = byCategory.get(item.category_id);
               const income = category?.type === 'income';
-              const Icon = income ? ArrowDownLeft : ArrowUpRight;
               const beneficiary = item.on_behalf_of || item.created_by;
+              const subject = beneficiary ? byMember.get(beneficiary) : undefined;
               const attribution =
                 showMembers && beneficiary
                   ? [
@@ -89,11 +101,12 @@ export function TransactionList({
                   : '';
               const content = (
                 <>
-                  <span
-                    className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${income ? 'bg-positive-surface text-positive' : 'bg-negative-surface text-destructive'}`}
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
+                  <Avatar aria-hidden="true" className="size-9">
+                    {subject?.avatar_url && (
+                      <AvatarImage src={subject.avatar_url} alt="" referrerPolicy="no-referrer" />
+                    )}
+                    <AvatarFallback>{initials(subject?.display_name)}</AvatarFallback>
+                  </Avatar>
                   <span className="min-w-0 flex-1 text-left">
                     <span className="block break-words text-sm font-bold">
                       {category?.name ?? 'Categoria indisponível'}
@@ -110,25 +123,28 @@ export function TransactionList({
                     )}
                   </span>
                   <span
-                    className={`shrink-0 text-sm font-bold tabular-nums ${income ? 'text-positive' : ''}`}
+                    className={`shrink-0 text-sm font-bold whitespace-nowrap tabular-nums ${income ? 'text-positive' : ''}`}
                   >
+                    {category && (income ? '+' : '−')}
                     {money(item.amount_cents, currency)}
                   </span>
                 </>
               );
               return (
                 <li key={item.id}>
-                  {onEdit ? (
-                    <Button
-                      onClick={() => onEdit(item)}
-                      variant="ghost"
-                      className="h-auto min-h-12 w-full justify-start gap-3 px-0 py-2 whitespace-normal"
-                    >
-                      {content}
-                    </Button>
-                  ) : (
-                    <div className="flex min-h-12 items-center gap-3 py-2">{content}</div>
-                  )}
+                  <Card className="py-0">
+                    {onEdit ? (
+                      <Button
+                        onClick={() => onEdit(item)}
+                        variant="ghost"
+                        className={`${transactionCardContent} h-auto justify-start rounded-xl whitespace-normal`}
+                      >
+                        {content}
+                      </Button>
+                    ) : (
+                      <div className={transactionCardContent}>{content}</div>
+                    )}
+                  </Card>
                 </li>
               );
             })}
