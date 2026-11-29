@@ -1402,7 +1402,10 @@ for (const locale of ['en', 'pt-BR'])
         await disableHttpCache(working);
         await working.goto(host.origin);
         await expect(
-          working.getByRole('heading', { name: 'Contas da casa', exact: true }),
+          working.getByRole('heading', {
+            name: fixed ? 'Contas da casa' : 'Spendspacey',
+            exact: true,
+          }),
         ).toBeVisible();
         await expect(working.getByTestId('offline-readiness')).toContainText(
           /ready for offline|pronta para uso offline/,
