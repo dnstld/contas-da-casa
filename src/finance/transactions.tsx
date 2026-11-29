@@ -74,6 +74,7 @@ export function TransactionList({
   currency,
   members,
   showMembers,
+  showDayTotals = false,
   onEdit,
 }: {
   rows: Transaction[];
@@ -81,21 +82,31 @@ export function TransactionList({
   currency: Currency;
   members: Member[];
   showMembers: boolean;
+  showDayTotals?: boolean;
   onEdit?: (transaction: Transaction) => void;
 }) {
-  const days = new Map<string, Transaction[]>();
-  for (const row of rows) {
-    const day = days.get(row.occurred_at);
-    if (day) day.push(row);
-    else days.set(row.occurred_at, [row]);
-  }
   const byCategory = new Map(categories.map((category) => [category.id, category]));
+  const days = new Map<string, { transactions: Transaction[]; expenses: number }>();
+  for (const row of rows) {
+    const day = days.get(row.occurred_at) ?? { transactions: [], expenses: 0 };
+    day.transactions.push(row);
+    if (byCategory.get(row.category_id)?.type === 'expense') day.expenses += row.amount_cents;
+    days.set(row.occurred_at, day);
+  }
   const byMember = new Map(members.map((member) => [member.user_id, member]));
   return (
     <div>
-      {[...days].map(([date, transactions]) => (
+      {[...days].map(([date, { transactions, expenses }]) => (
         <section key={date} aria-label={dayLabel(date)} className="space-y-1 py-3">
-          <h2 className="text-sm font-bold text-muted-foreground">{dayLabel(date)}</h2>
+          <h2 className="flex flex-wrap items-baseline gap-x-3 text-sm font-bold text-muted-foreground">
+            {dayLabel(date)}
+            {showDayTotals && (
+              <span className="ms-auto text-end tabular-nums wrap-anywhere">
+                <span className="sr-only">Gastos do dia </span>
+                {money(expenses, currency)}
+              </span>
+            )}
+          </h2>
           <ul className="space-y-2">
             {transactions.map((item) => {
               const category = byCategory.get(item.category_id);

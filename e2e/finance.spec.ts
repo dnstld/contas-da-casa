@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { familyMember, owner, thirdMember } from './finance-data';
+import { dateKey } from '../src/finance/model';
 
 test('transaction cards show the beneficiary or creator avatar and fall back to initials', async ({
   page,
@@ -63,6 +64,43 @@ test('reviews periods and category activity using the same wallet and date range
   await expect(main).toBeVisible();
   await expect(chooser).toHaveText('Este mês');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('shows only expenses in the total for each visible transaction date', async ({
+  page,
+  auth,
+}) => {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const twoDaysAgo = new Date(yesterday);
+  twoDaysAgo.setDate(twoDaysAgo.getDate() - 1);
+  auth.finance.rows.push(
+    {
+      ...auth.finance.rows[0],
+      id: 'yesterday-expense',
+      occurred_at: dateKey(yesterday),
+      amount_cents: 3500,
+    },
+    { ...auth.finance.rows[1], id: 'earlier-income', occurred_at: dateKey(twoDaysAgo) },
+  );
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  const period = page.getByRole('button', { name: /Selecionar período/ });
+  await period.click();
+  await page.getByRole('button', { name: 'Últimos 7 dias', exact: true }).click();
+  const main = page.getByRole('main', { name: 'Transações' });
+  const today = main.getByRole('heading', { name: /^Hoje/ });
+  const previousDay = main.getByRole('heading', { name: /^Ontem/ });
+  await expect(today).toContainText('R$ 12,00');
+  await expect(previousDay).toContainText('R$ 35,00');
+  await expect(main.getByRole('heading', { name: /Gastos do dia R\$ 0,00/ })).toBeVisible();
+
+  await period.click();
+  await page.getByRole('button', { name: 'Hoje', exact: true }).click();
+  await expect(previousDay).toHaveCount(0);
+  await expect(today).toContainText('R$ 12,00');
 });
 
 test('preserves a transaction draft through item autofill, a failed save, and duplicate confirmation', async ({

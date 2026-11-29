@@ -224,6 +224,7 @@ export function FinanceWorkspace({
                     currency={active.currency}
                     members={members!}
                     showMembers={active.memberIds.length > 1}
+                    showDayTotals
                     onEdit={edit}
                   />
                 ) : (
