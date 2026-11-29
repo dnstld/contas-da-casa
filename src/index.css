@@ -93,7 +93,6 @@
   --finance-width: 100%;
   --finance-padding: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
   font-family: Lato, system-ui, sans-serif;
-  padding-top: calc(4.5rem + env(safe-area-inset-top));
 }
 
 @media (min-width: 1280px) {
@@ -109,13 +108,10 @@
 }
 
 .finance-header {
-  padding-top: env(safe-area-inset-top);
-}
-
-.finance-dock {
-  bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-inline: var(--finance-padding);
 }
 
 .finance-scroll {
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }

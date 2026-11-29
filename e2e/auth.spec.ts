@@ -34,6 +34,7 @@ for (const width of [360, 1280]) {
       true,
     );
     await page.keyboard.press('Enter');
+    if (width === 360) await page.getByRole('button', { name: 'Abrir menu principal' }).click();
     await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -173,6 +174,7 @@ test('one localized current-user card stays on the root route at narrow width', 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
   await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Test Person' })).toHaveCount(1);
@@ -180,6 +182,7 @@ test('one localized current-user card stays on the root route at narrow width', 
   expect(auth.profileReads).toBe(1);
   await page.goto('/profiles');
   await expect(page).toHaveURL('http://127.0.0.1:4173/');
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
   await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(1);
   await expect(page.getByRole('img', { name: 'Foto do perfil de Test Person' })).toBeVisible();

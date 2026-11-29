@@ -13,6 +13,8 @@ test('reviews periods and category activity using the same wallet and date range
   const chooser = page.getByRole('button', { name: /Selecionar período/ });
   await chooser.click();
   await page.getByRole('button', { name: 'Hoje', exact: true }).click();
+  const menu = page.getByRole('button', { name: 'Abrir menu principal' });
+  await menu.click();
   await page.getByRole('button', { name: 'Categorias', exact: true }).click();
   await expect(chooser).toHaveText('Hoje');
   const modalButton = page.getByRole('button', { name: 'Ver transações de Mercado' });
@@ -22,6 +24,7 @@ test('reviews periods and category activity using the same wallet and date range
   await expect(modalButton).toBeFocused();
   await page.getByRole('tab', { name: 'Entradas' }).click();
   await expect(page.getByRole('heading', { name: 'Salário' })).toBeVisible();
+  await menu.click();
   await page.getByRole('button', { name: 'Transações', exact: true }).click();
   await expect(chooser).toHaveText('Este mês');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -124,6 +127,7 @@ test('creates and edits categories in bottom sheets on a phone', async ({ page }
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
   await page.getByRole('button', { name: 'Categorias', exact: true }).click();
   await page.getByRole('button', { name: 'Nova categoria' }).click();
   const create = page.getByRole('dialog', { name: 'Nova categoria' });
@@ -208,18 +212,18 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   const totals = page.locator('dl');
   await expect(totals).toBeVisible();
   const chooser = page.getByRole('button', { name: /Selecionar período/ });
-  const dock = page.getByRole('navigation', { name: 'Menu principal' });
+  const navbar = page.getByRole('banner');
   const before = await Promise.all([
     chooser.boundingBox(),
     totals.boundingBox(),
-    dock.boundingBox(),
+    navbar.boundingBox(),
   ]);
   await page.locator('.finance-scroll').evaluate((node) => node.scrollTo(0, 350));
   expect(await page.locator('.finance-scroll').evaluate((node) => node.scrollTop)).toBeGreaterThan(
     0,
   );
   expect(
-    await Promise.all([chooser.boundingBox(), totals.boundingBox(), dock.boundingBox()]),
+    await Promise.all([chooser.boundingBox(), totals.boundingBox(), navbar.boundingBox()]),
   ).toEqual(before);
   await chooser.focus();
   await page.keyboard.press('Enter');
@@ -228,7 +232,28 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   }
   await page.keyboard.press('Escape');
   await expect(chooser).toBeFocused();
+  const menu = page.getByRole('button', { name: 'Abrir menu principal' });
+  await menu.click();
+  const menuSheet = page.getByRole('dialog', { name: 'Menu principal' });
+  await expect(menuSheet).toHaveCSS('bottom', '0px');
+  await expect(menuSheet.getByRole('button', { name: 'Transações' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await menuSheet.getByRole('button', { name: 'Nova transação' }).click();
+  await expect(page.getByRole('dialog', { name: 'Nova transação' })).toBeVisible();
+  await expect(menuSheet).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.locator('[data-slot="sheet-backdrop"]').click({ position: { x: 20, y: 20 } });
+  await expect(menuSheet).toBeHidden();
+  await expect(menu).toBeFocused();
+  await menu.click();
   await page.setViewportSize({ width: 1440, height: 840 });
+  await expect(menuSheet).toBeHidden();
+  await expect(navbar.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+  await expect(navbar.getByRole('button', { name: 'Nova transação' })).toBeVisible();
   expect(
     (await page.getByRole('main', { name: 'Transações' }).boundingBox())!.width,
   ).toBeLessThanOrEqual(480);

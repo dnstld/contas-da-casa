@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { FinanceHeader, FinanceDock } from './chrome';
+import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
 import { readTransactions, readWalletData, readWallets } from './data';
 import { periodRange, type Period, type Transaction, type View, type Wallet } from './model';
@@ -151,7 +151,8 @@ export function FinanceWorkspace({
 
   return (
     <div className="finance-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
-      <FinanceHeader
+      <FinanceNavbar view={view} onNavigate={navigate} onAdd={() => edit()} canAdd={!!ready} />
+      <FinanceFilters
         view={view}
         wallets={wallets}
         active={active}
@@ -230,7 +231,6 @@ export function FinanceWorkspace({
           )}
         </div>
       </main>
-      <FinanceDock view={view} onNavigate={navigate} onAdd={() => edit()} canAdd={!!ready} />
       {visibleDraft && (
         <TransactionForm
           current={visibleDraft.current}

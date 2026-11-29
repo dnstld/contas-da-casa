@@ -1,10 +1,11 @@
 import type { ComponentProps } from 'react';
 import { cn } from 'cn';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { DialogOverlay, DialogPortal } from './dialog';
+import { DialogPortal } from './dialog';
 
 export {
   Dialog as Sheet,
+  DialogClose as SheetClose,
   DialogDescription as SheetDescription,
   DialogHeader as SheetHeader,
   DialogTitle as SheetTitle,
@@ -18,7 +19,12 @@ export function SheetContent({
 }: ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      {/* The finance shell owns scrolling, so the backdrop needs no runtime scroll-lock styles. */}
+      <div
+        aria-hidden="true"
+        data-slot="sheet-backdrop"
+        className="pointer-events-auto fixed inset-0 z-50 bg-black/50 motion-safe:animate-in motion-safe:fade-in-0"
+      />
       <DialogPrimitive.Content
         data-slot="sheet-content"
         data-side="bottom"
