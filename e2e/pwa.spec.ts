@@ -603,7 +603,7 @@ test('one online preparation persists canonical / and the next ordinary load is 
         timeout: 20000,
       },
     );
-    expect(host.state.requests).not.toContain('/index.html');
+    expect(host.state.requests.map(({ path }) => path)).not.toContain('/index.html');
     expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
     const redirect = await context.request.get(host.origin + '/index.html?synthetic=1', {
       maxRedirects: 0,
@@ -804,7 +804,7 @@ for (const locale of ['en', 'pt-BR'])
       ).toBeVisible();
       expect(response!.headers()['cache-control']).toBe('no-store');
       expect(response!.headers()['content-security-policy']).toContain("connect-src 'none'");
-      expect(host.state.requests.slice(start)).not.toContain('/');
+      expect(host.state.requests.slice(start).map(({ path }) => path)).not.toContain('/');
       await expect(
         page.getByRole('button', { name: /^Repair online$|^Reparar com conexão$/ }),
       ).toBeEnabled();
@@ -822,7 +822,7 @@ for (const locale of ['en', 'pt-BR'])
         ),
       ).toEqual([]);
       expect(pageSdkImports).toEqual([]);
-      expect(host.state.requests.slice(start).filter((path) => path !== '/sw.js')).toEqual([sdk]);
+      expect(host.nonWorkerRequestsSince(start)).toEqual([sdk]);
       const oldStatus = await message(old, 'STATUS');
       expect(oldStatus.ready).toBe(false);
       const oldBinding = oldStatus.binding;
@@ -900,7 +900,7 @@ test('failed, timed-out and cancelled recovery preserves files and duplicate att
     expect((await message(page, 'REPAIR', { request })).repair).toBe('failed');
     const count = host.state.requests.length;
     await message(page, 'REPAIR', { request });
-    expect(host.state.requests.length).toBe(count);
+    expect(host.nonWorkerRequestsSince(count)).toEqual([]);
     host.state.redirectPath = '';
     host.state.delayPath = sdk;
     await page
@@ -1686,8 +1686,18 @@ for (const locale of ['en', 'pt-BR'])
             cold.getByRole('button', { name: /Repair online|Reparar com conexão/, exact: true }),
           ).toBeDisabled();
           const requests = host.state.requests.length;
+          // Chromium can revalidate the worker after navigation independently of recovery.
+          // Force the same script check so this assertion also covers that timing.
+          await cold.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration();
+            await registration!.update();
+          });
+          expect(host.state.requests.slice(requests)).toContainEqual({
+            path: '/sw.js',
+            workerScript: true,
+          });
           await cold.waitForTimeout(150);
-          expect(host.state.requests).toHaveLength(requests);
+          expect(host.nonWorkerRequestsSince(requests)).toEqual([]);
           expect((await records(cold)).filter((r) => r.body.kind === 'activate')).toHaveLength(1);
           expect(
             (await records(cold)).some((r) => r.body.kind === 'attempt' || r.body.kind === 'seal'),
@@ -1810,7 +1820,7 @@ for (const point of ['beforePut', 'afterPut', 'readback'])
         ).toBeDisabled();
         const requests = host.state.requests.length;
         await cold.waitForTimeout(150);
-        expect(host.state.requests).toHaveLength(requests);
+        expect(host.nonWorkerRequestsSince(requests)).toEqual([]);
       }
       const after = await records(cold);
       expect(after.filter((r) => r.body.kind === 'activate')).toHaveLength(

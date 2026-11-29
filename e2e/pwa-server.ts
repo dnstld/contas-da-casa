@@ -11,6 +11,8 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 };
+type RecordedRequest = { path: string; workerScript: boolean };
+
 export async function pwaServer() {
   const state = {
     directory: 'dist',
@@ -18,14 +20,22 @@ export async function pwaServer() {
     workerPrefix: '',
     redirectPath: '',
     delayPath: '',
-    requests: [] as string[],
+    requests: [] as RecordedRequest[],
     privateRequests: 0,
   };
   const server = createServer((request, response) => {
     void (async () => {
       const url = new URL(request.url!, 'http://localhost');
       const path = decodeURIComponent(url.pathname);
-      state.requests.push(path + url.search);
+      state.requests.push({
+        path: path + url.search,
+        workerScript:
+          request.method === 'GET' &&
+          request.url === '/sw.js' &&
+          request.headers['service-worker'] === 'script' &&
+          request.headers['sec-fetch-dest'] === 'serviceworker' &&
+          !request.headers.authorization,
+      });
       if (
         request.headers.authorization ||
         request.method !== 'GET' ||
@@ -79,6 +89,11 @@ export async function pwaServer() {
   if (!address || typeof address === 'string') throw new Error('Expected TCP server');
   return {
     state,
+    nonWorkerRequestsSince: (start: number) =>
+      state.requests
+        .slice(start)
+        .filter(({ workerScript }) => !workerScript)
+        .map(({ path }) => path),
     origin: `http://localhost:${address.port}`,
     close: () =>
       new Promise<void>((resolve) => {
