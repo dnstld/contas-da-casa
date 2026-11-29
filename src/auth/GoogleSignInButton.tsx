@@ -10,8 +10,7 @@ export function GoogleSignInButton() {
   const pending = auth?.pending;
   return (
     <Button
-      className="min-h-11 w-full gap-3 border-[#747775] bg-white font-google text-[#1f1f1f]"
-      variant="outline"
+      className="min-h-11 w-full gap-3 border border-[#8e918f] bg-[#131314] font-google text-[#e3e3e3] hover:bg-[#282829]"
       disabled={!auth || !authenticationAllowed() || !!pending}
       aria-busy={pending === 'signIn'}
       onClick={() => void auth?.signIn()}

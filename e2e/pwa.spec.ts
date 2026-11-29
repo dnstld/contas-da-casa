@@ -12,6 +12,8 @@ import { SYNTHETIC_ENV } from '../test/config';
 // Use the already approved local Auth origin, without broadening origin policy.
 test.describe.configure({ mode: 'default' });
 
+const legacyRecoveryHeading = /^(Spendspacey recovery|Recuperação do Spendspacey)$/;
+
 const sessions = new WeakMap<Page, CDPSession>();
 async function disableHttpCache(page: Page, offline = false) {
   const cdp = await page.context().newCDPSession(page);
@@ -93,13 +95,13 @@ for (const locale of ['en', 'pt-BR'])
       await saveLegacyLocale(page, locale);
       await setOffline(context, true);
       await page.reload();
-      await expect(page.getByRole('heading', { name: 'Spendspacey' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Contas da casa' })).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
       const second = await context.newPage();
       await disableHttpCache(second, true);
       await second.goto(host.origin);
 
-      await expect(second.getByRole('heading', { name: 'Spendspacey' })).toBeVisible();
+      await expect(second.getByRole('heading', { name: 'Contas da casa' })).toBeVisible();
       await expect(second.locator('html')).toHaveAttribute('lang', 'pt-BR');
       await saveLegacyLocale(second, locale === 'en' ? 'pt-BR' : 'en');
       await second.getByRole('button', { name: /Sign in with Google|Entrar com o Google/ }).click();
@@ -108,6 +110,10 @@ for (const locale of ['en', 'pt-BR'])
       );
       // Required local font/image and lazy SDK remain available with HTTP cache off.
       expect(await second.evaluate(async () => (await fetch('/google-g.png')).ok)).toBe(true);
+      await expect(second.locator('img[src="/icons/app-192.png"]')).toHaveJSProperty(
+        'naturalWidth',
+        192,
+      );
       expect(
         await second.evaluate(async () => (await fetch('/fonts/google-sans-medium.woff2')).ok),
       ).toBe(true);
@@ -139,9 +145,16 @@ test('manifest diagnostics, standalone metadata and no service-worker support fa
     await cdp.send('Page.enable');
     const manifest = await cdp.send('Page.getAppManifest');
     expect(manifest.errors).toEqual([]);
-    expect(JSON.parse(manifest.data!).id).toBe('/');
+    expect(JSON.parse(manifest.data!)).toMatchObject({
+      id: '/',
+      name: 'Contas da casa',
+      theme_color: '#0f1816',
+      background_color: '#0f1816',
+    });
     expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
     await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 24, 22)');
     expect(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')).toBe(
       '/icons/apple-touch-icon.png',
     );
@@ -162,7 +175,7 @@ test('manifest diagnostics, standalone metadata and no service-worker support fa
             if (pixels[offset + 3] !== 255) return false;
             if (
               Math.hypot(x - 256, y - 256) > 204.8 &&
-              (pixels[offset] !== 24 || pixels[offset + 1] !== 77 || pixels[offset + 2] !== 63)
+              (pixels[offset] !== 18 || pixels[offset + 1] !== 56 || pixels[offset + 2] !== 49)
             )
               return false;
           }
@@ -616,7 +629,7 @@ test('one online preparation persists canonical / and the next ordinary load is 
       /ready for offline|pronta para uso offline/,
     );
     expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-    await expect(page.getByRole('heading', { name: 'Spendspacey' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Contas da casa' })).toBeVisible();
     await expect(page.goto(host.origin + '/index.html')).rejects.toThrow();
   } finally {
     await setOffline(context, false);
@@ -800,7 +813,7 @@ for (const locale of ['en', 'pt-BR'])
       const start = host.state.requests.length;
       const response = await page.reload();
       await expect(
-        page.getByRole('heading', { name: /Spendspacey recovery|Recuperação do Spendspacey/ }),
+        page.getByRole('heading', { name: 'Recuperação · Contas da casa' }),
       ).toBeVisible();
       expect(response!.headers()['cache-control']).toBe('no-store');
       expect(response!.headers()['content-security-policy']).toContain("connect-src 'none'");
@@ -854,7 +867,7 @@ for (const online of [true, false])
       await disableHttpCache(fresh, !online);
       await fresh.goto(host.origin);
       await expect(
-        fresh.getByRole('heading', { name: /^(Spendspacey recovery|Recuperação do Spendspacey)$/ }),
+        fresh.getByRole('heading', { name: 'Recuperação · Contas da casa' }),
       ).toBeVisible();
       await expect(fresh.getByRole('status')).toContainText(
         online ? 'Escolha Reparar com conexão' : 'Você parece estar sem conexão',
@@ -876,7 +889,7 @@ for (const path of ['/', 'bootstrap'])
         await page.reload();
         await expect(
           page.getByRole('heading', {
-            name: /^(Spendspacey recovery|Recuperação do Spendspacey)$/,
+            name: 'Recuperação · Contas da casa',
           }),
         ).toBeVisible();
       } finally {
@@ -943,10 +956,7 @@ test('recovery enforces exact CSP and handles denied locale storage without exec
     const calls: string[] = [];
     context.on('request', (r) => calls.push(r.url()));
     await page.reload();
-    await expect(
-      page.getByRole('heading', { name: /^(Spendspacey recovery|Recuperação do Spendspacey)$/ }),
-    ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Recuperação do Spendspacey' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recuperação · Contas da casa' })).toBeVisible();
     expect(
       await page.evaluate(() => {
         const script = document.createElement('script');
@@ -1204,7 +1214,10 @@ for (const mode of [
       expect(response!.fromServiceWorker()).toBe(true);
       await expect(
         recovery.getByRole('heading', {
-          name: /^(Spendspacey recovery|Recuperação do Spendspacey)$/,
+          name:
+            mode === 'stranded old implementation'
+              ? legacyRecoveryHeading
+              : 'Recuperação · Contas da casa',
         }),
       ).toBeVisible();
       await expect(recovery.getByRole('status')).toContainText(
@@ -1389,7 +1402,7 @@ for (const locale of ['en', 'pt-BR'])
         await disableHttpCache(working);
         await working.goto(host.origin);
         await expect(
-          working.getByRole('heading', { name: 'Spendspacey', exact: true }),
+          working.getByRole('heading', { name: 'Contas da casa', exact: true }),
         ).toBeVisible();
         await expect(working.getByTestId('offline-readiness')).toContainText(
           /ready for offline|pronta para uso offline/,
@@ -1413,7 +1426,7 @@ for (const locale of ['en', 'pt-BR'])
         await expect(cold.locator('html')).toHaveAttribute('lang', fixed ? 'pt-BR' : next);
         if (fixed) {
           await expect(
-            cold.getByRole('heading', { name: 'Spendspacey', exact: true }),
+            cold.getByRole('heading', { name: 'Contas da casa', exact: true }),
           ).toBeVisible();
           await expect(cold.getByTestId('offline-readiness')).toContainText(
             /ready for offline|pronta para uso offline/,
@@ -1491,7 +1504,9 @@ for (const locale of ['en', 'pt-BR']) {
       expect(ledger.some((r) => r.body.kind === 'seal' || r.body.kind === 'attempt')).toBe(false);
       await setOffline(context, true);
       await cold.reload();
-      await expect(cold.getByRole('heading', { name: 'Spendspacey', exact: true })).toBeVisible();
+      await expect(
+        cold.getByRole('heading', { name: 'Contas da casa', exact: true }),
+      ).toBeVisible();
       expect(host.state.privateRequests).toBe(0);
     } finally {
       await setOffline(context, false);
@@ -1697,7 +1712,9 @@ for (const locale of ['en', 'pt-BR'])
         expect((await cold.goto(host.origin))!.fromServiceWorker()).toBe(true);
         if (!fixed) {
           await expect(
-            cold.getByRole('heading', { name: /Spendspacey recovery|Recuperação do Spendspacey/ }),
+            cold.getByRole('heading', {
+              name: legacyRecoveryHeading,
+            }),
           ).toBeVisible();
           expect(await message(cold, 'STATUS')).toMatchObject({
             authority: 'none',
@@ -1828,7 +1845,7 @@ for (const point of ['beforePut', 'afterPut', 'readback'])
       } else {
         await expect(
           cold.getByRole('heading', {
-            name: /^(Spendspacey recovery|Recuperação do Spendspacey)$/,
+            name: 'Recuperação · Contas da casa',
           }),
         ).toBeVisible();
         expect(await message(cold, 'STATUS')).toMatchObject({
@@ -1886,9 +1903,7 @@ test('completion-first uniqueness does not override a newer incomplete reservati
     const cold = await openAfterWorkerActivation(page);
     await disableHttpCache(cold);
     expect((await cold.goto(host.origin))!.fromServiceWorker()).toBe(true);
-    await expect(
-      cold.getByRole('heading', { name: /^(Spendspacey recovery|Recuperação do Spendspacey)$/ }),
-    ).toBeVisible();
+    await expect(cold.getByRole('heading', { name: 'Recuperação · Contas da casa' })).toBeVisible();
     expect(await message(cold, 'STATUS')).toMatchObject({
       authority: 'none',
       binding: null,

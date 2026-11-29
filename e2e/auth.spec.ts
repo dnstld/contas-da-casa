@@ -25,7 +25,7 @@ for (const width of [360, 1280]) {
   test(`minimal shell is keyboard operable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Spendspacey' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Contas da casa' })).toBeVisible();
     await expect(page.getByRole('button')).toHaveCount(1);
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
     await page.keyboard.press('Tab');

@@ -16,13 +16,13 @@ export const pwaOptions: Partial<VitePWAOptions> = {
   includeManifestIcons: false,
   manifest: {
     id: '/',
-    name: 'Spendspacey',
-    short_name: 'Spendspacey',
+    name: 'Contas da casa',
+    short_name: 'Contas da casa',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    theme_color: '#f6f7f2',
-    background_color: '#f6f7f2',
+    theme_color: '#0f1816',
+    background_color: '#0f1816',
     prefer_related_applications: false,
     icons: [
       { src: '/icons/app-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

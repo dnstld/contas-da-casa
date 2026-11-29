@@ -13,8 +13,8 @@ private offline stores, queues, Functions, Workers, domains or runtime services.
 
 After accepted review, CI and merge/publication through the existing Pages
 integration, open **https://spendspacey.pages.dev** using **Google Chrome on an
-iPhone**. Choose **Share → Add to Home Screen**, confirm **Spendspacey** and its
-green s-dot icon, then launch from the Home Screen. Confirm standalone presentation.
+iPhone**. Choose **Share → Add to Home Screen**, confirm **Contas da casa** and its
+mint house icon, then launch from the Home Screen. Confirm standalone presentation.
 Prime that installed context itself online: a Chrome tab may use separate storage.
 
 “Prepared for offline verification” means saved files were verified but this
@@ -167,7 +167,7 @@ exists. Only fixed translations/`textContent` render status.
    status polling does not reset a budget. Page timeout does not release the worker
    lock. Cancellation is offered after a persisted attempt is observed running;
    replayed cancellation IDs cannot cancel a later attempt.
-4. On success, **reload or reopen Spendspacey**. A new canonical document revalidates
+4. On success, **reload or reopen Contas da casa**. A new canonical document revalidates
    staging, then atomically commits its selection and binding. Other documents keep
    their files. Success never reloads or mutates the recovery page automatically.
 5. Failure/interruption leaves staging unselected and current/fallback protected.

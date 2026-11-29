@@ -118,7 +118,7 @@ export function FinanceHeader({
   return (
     <header className="finance-header fixed inset-x-0 top-0 z-30 border-b bg-background">
       <div className="finance-column flex h-[4.5rem] items-center justify-between gap-3">
-        <ContasMark className="size-8 shrink-0 rounded-md" alt="Spendspacey" />
+        <ContasMark className="size-8 shrink-0 rounded-md" alt="Contas da casa" />
         <div className="flex min-w-0 items-center gap-2">
           {active && (
             <Select value={active.id} onValueChange={onWallet}>

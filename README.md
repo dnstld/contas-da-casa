@@ -1,6 +1,8 @@
-# Spendspacey
+# Contas da casa
 
-An offline-first personal expense tracking PWA. Phase 1 establishes the localized authentication shell.
+Contas da casa is a Brazilian Portuguese web app for managing household finances. Track transactions and categories across personal and shared wallets. The installable app shell supports offline launch after its files have been verified. Google sign-in and access to current financial records require a connection.
+
+The existing production address is https://spendspacey.pages.dev.
 
 The PM-owned development enrollment and four-step sign-in/sign-out smoke are in [the authentication runbook](docs/development-auth.md). The PM confirmed both complete.
 

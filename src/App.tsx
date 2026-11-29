@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useTranslation } from 'react-i18next';
 import { Shell } from './components/Shell';
+import { ContasMark } from './components/ContasMark';
 import { AuthProvider } from './auth/AuthProvider';
 import { AuthScreen } from './auth/AuthScreen';
 import { AuthCallback } from './auth/AuthCallback';
@@ -19,7 +20,8 @@ export default function App({ client }: { client?: SupabaseClient }) {
   if (!client || !allowed) {
     return (
       <Shell>
-        <h1 className="text-4xl font-semibold">Spendspacey</h1>
+        <ContasMark alt="" className="size-16 rounded-2xl shadow-sm" />
+        <h1 className="text-4xl font-semibold tracking-tight">Contas da casa</h1>
         <GoogleSignInButton />
         <p role="alert">
           {allowed ? t(($) => $.errors.configuration) : t(($) => $.errors.previewAuthentication)}

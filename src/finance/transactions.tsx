@@ -31,7 +31,7 @@ export function Totals({
       </div>
       <div>
         <dt className="text-sm text-muted-foreground">Entradas</dt>
-        <dd className="text-lg font-bold text-green-700 tabular-nums">
+        <dd className="text-lg font-bold text-positive tabular-nums">
           {money(totals.income, currency)}
         </dd>
       </div>
@@ -90,7 +90,7 @@ export function TransactionList({
               const content = (
                 <>
                   <span
-                    className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${income ? 'bg-green-100 text-green-800' : 'bg-red-50 text-red-700'}`}
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${income ? 'bg-positive-surface text-positive' : 'bg-negative-surface text-destructive'}`}
                   >
                     <Icon className="size-4" aria-hidden="true" />
                   </span>
@@ -110,7 +110,7 @@ export function TransactionList({
                     )}
                   </span>
                   <span
-                    className={`shrink-0 text-sm font-bold tabular-nums ${income ? 'text-green-700' : ''}`}
+                    className={`shrink-0 text-sm font-bold tabular-nums ${income ? 'text-positive' : ''}`}
                   >
                     {money(item.amount_cents, currency)}
                   </span>

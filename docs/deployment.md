@@ -121,7 +121,7 @@ Open the production Pages URL in **Google Chrome on an iPhone** with connectivit
 1. Sign in with the existing enrolled PM identity.
 2. Confirm the minimal identity screen: name, email, avatar/fallback, language selector, and sign-out.
 3. Sign out.
-4. Confirm the returned Spendspacey login screen and its language selector/Google sign-in.
+4. Confirm the returned Contas da casa login screen and Google sign-in.
 
 Preserve language preference and independent sessions. Record only URL, deployed revision, iPhone model, tested iOS and Chrome versions, signup-disabled confirmation, and sanitized four-step pass/fail. Do not record addresses, profile values, tokens/codes, storage exports, or real-account traces. Keep task 2.4 unchecked until the PM reports success. Desktop Chromium is supplemental; Safari-specific manual acceptance is not required. Home Screen installation/offline checks belong to change 2.
 
