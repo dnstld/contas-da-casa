@@ -1,6 +1,6 @@
 import { ContasMark } from '@/components/ContasMark';
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, List, Menu, Plus, Shapes, Wallet as WalletIcon, X } from 'lucide-react';
+import { CalendarDays, Menu, Plus, Settings, Shapes, Wallet as WalletIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -19,7 +19,15 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import { monthLabels, periodLabel, shortcuts, type Period, type View, type Wallet } from './model';
+import {
+  monthLabels,
+  periodLabel,
+  shortcuts,
+  viewLabels,
+  type Period,
+  type View,
+  type Wallet,
+} from './model';
 
 function PeriodPicker({
   period,
@@ -125,7 +133,7 @@ export function FinanceFilters({
   onPeriod: (period: Period) => void;
   firstYear: number;
 }) {
-  if (!active && view === 'wallets') return null;
+  if (view === 'settings' || (!active && view === 'wallets')) return null;
   return (
     <div className="finance-column grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 pt-3">
       {active && (
@@ -150,9 +158,9 @@ export function FinanceFilters({
 }
 
 const links = [
-  { id: 'transactions', label: 'Transações', Icon: List },
-  { id: 'categories', label: 'Categorias', Icon: Shapes },
-  { id: 'wallets', label: 'Carteiras', Icon: WalletIcon },
+  { id: 'categories', Icon: Shapes },
+  { id: 'wallets', Icon: WalletIcon },
+  { id: 'settings', Icon: Settings },
 ] as const;
 
 function AddTransactionButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
@@ -187,7 +195,7 @@ export function FinanceNavbar({
     return () => desktop.removeEventListener('change', closeOnDesktop);
   }, []);
 
-  const pages = links.map(({ id, label, Icon }) => (
+  const pages = links.map(({ id, Icon }) => (
     <Button
       key={id}
       variant={view === id ? 'secondary' : 'ghost'}
@@ -198,7 +206,7 @@ export function FinanceNavbar({
         onNavigate(id);
       }}
     >
-      <Icon aria-hidden="true" /> {label}
+      <Icon aria-hidden="true" /> {viewLabels[id]}
     </Button>
   ));
 
@@ -209,6 +217,7 @@ export function FinanceNavbar({
           ref={brand}
           variant="ghost"
           className="min-h-11 rounded-full px-3 font-semibold"
+          aria-current={view === 'transactions' ? 'page' : undefined}
           onClick={() => onNavigate('transactions')}
         >
           <ContasMark className="size-7 rounded-full" alt="" />

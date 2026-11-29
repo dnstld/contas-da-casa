@@ -59,8 +59,8 @@ test('reviews periods and category activity using the same wallet and date range
   await expect(modalButton).toBeFocused();
   await page.getByRole('tab', { name: 'Entradas' }).click();
   await expect(page.getByRole('heading', { name: 'Salário' })).toBeVisible();
-  await menu.click();
-  await page.getByRole('button', { name: 'Transações', exact: true }).click();
+  await page.getByRole('button', { name: 'Contas da casa', exact: true }).click();
+  await expect(main).toBeVisible();
   await expect(chooser).toHaveText('Este mês');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -273,10 +273,8 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   await menu.click();
   const menuSheet = page.getByRole('dialog', { name: 'Menu principal' });
   await expect(menuSheet).toHaveCSS('bottom', '0px');
-  await expect(menuSheet.getByRole('button', { name: 'Transações' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  const menuLabels = ['Categorias', 'Carteiras', 'Configurações'];
+  await expect(menuSheet.getByRole('navigation').getByRole('button')).toHaveText(menuLabels);
   await menuSheet.getByRole('button', { name: 'Nova transação' }).click();
   await expect(page.getByRole('dialog', { name: 'Nova transação' })).toBeVisible();
   await expect(menuSheet).toBeHidden();
@@ -289,7 +287,9 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   await menu.click();
   await page.setViewportSize({ width: 1440, height: 840 });
   await expect(menuSheet).toBeHidden();
-  await expect(navbar.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+  await expect(
+    navbar.getByRole('navigation', { name: 'Menu principal' }).getByRole('button'),
+  ).toHaveText(menuLabels);
   await expect(navbar.getByRole('button', { name: 'Nova transação' })).toBeVisible();
   expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
   expect(
@@ -434,7 +434,7 @@ test('sign-out in a second tab cancels a save waiting for its duplicate lookup',
   try {
     const second = await context.newPage();
     await second.goto('/');
-    await second.getByRole('button', { name: 'Carteiras' }).click();
+    await second.getByRole('button', { name: 'Configurações' }).click();
     await second.getByRole('button', { name: 'Sair', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible();
   } finally {

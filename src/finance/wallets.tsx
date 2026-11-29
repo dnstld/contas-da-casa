@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Pencil, Plus } from 'lucide-react';
 import {
@@ -265,7 +265,6 @@ export function Wallets({
   client,
   online,
   change,
-  account,
 }: {
   wallets: Wallet[];
   activeId?: string;
@@ -273,7 +272,6 @@ export function Wallets({
   client: SupabaseClient;
   online: boolean;
   change: (id?: string) => void;
-  account: ReactNode;
 }) {
   return (
     <div className="space-y-8">
@@ -331,7 +329,6 @@ export function Wallets({
           </CardContent>
         </Card>
       ))}
-      {account}
     </div>
   );
 }

@@ -109,11 +109,11 @@ test('the production artifact authenticates, restores and signs out only on its 
   await page.goto(canonical);
   await expect(page.getByRole('button', { name: 'Entrar com o Google' })).toBeEnabled();
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
   await expect(page).toHaveURL(`${canonical}/`);
   await page.reload();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page.getByRole('button', { name: 'Entrar com o Google' })).toBeEnabled();

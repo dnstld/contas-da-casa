@@ -1,7 +1,13 @@
 export const currencies = ['BRL', 'USD', 'EUR'] as const;
 export type Currency = (typeof currencies)[number];
 export type Kind = 'expense' | 'income';
-export type View = 'transactions' | 'categories' | 'wallets';
+export const viewLabels = {
+  transactions: 'Transações',
+  categories: 'Categorias',
+  wallets: 'Carteiras',
+  settings: 'Configurações',
+};
+export type View = keyof typeof viewLabels;
 
 export interface Wallet {
   id: string;

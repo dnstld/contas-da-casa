@@ -5,7 +5,14 @@ import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
 import { readTransactions, readWalletData, readWallets } from './data';
 import { FinanceLoading, TotalsSkeleton } from './loading';
-import { periodRange, type Period, type Transaction, type View, type Wallet } from './model';
+import {
+  periodRange,
+  viewLabels,
+  type Period,
+  type Transaction,
+  type View,
+  type Wallet,
+} from './model';
 import { FinanceState, LoadError } from './state';
 import { TransactionForm } from './transaction-form';
 import { Totals, TransactionList } from './transactions';
@@ -181,13 +188,7 @@ export function FinanceWorkspace({
       />
       <main
         className="finance-column flex min-h-0 flex-1 flex-col pt-4"
-        aria-label={
-          view === 'transactions'
-            ? 'Transações'
-            : view === 'categories'
-              ? 'Categorias'
-              : 'Carteiras'
-        }
+        aria-label={viewLabels[view]}
       >
         {view === 'transactions' && ready && (
           <Totals
@@ -198,7 +199,9 @@ export function FinanceWorkspace({
         )}
         {view === 'transactions' && (loadingWallets || loadingRecords) && <TotalsSkeleton />}
         <div className="finance-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {view === 'wallets' ? (
+          {view === 'settings' ? (
+            account
+          ) : view === 'wallets' ? (
             <>
               {unavailable && (!online || list.error || !list.data) && unavailable}
               <Wallets
@@ -208,7 +211,6 @@ export function FinanceWorkspace({
                 client={client}
                 online={online && !!list.data}
                 change={updateWallets}
-                account={account}
               />
             </>
           ) : (

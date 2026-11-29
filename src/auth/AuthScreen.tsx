@@ -53,7 +53,7 @@ export function AuthScreen() {
         connected={status === 'ready' && pending !== 'signOut'}
         accountIsCurrent={() => isCurrentAuthGeneration(client, generation)}
         account={
-          <div className="space-y-5 border-t pt-5 text-center">
+          <div className="space-y-5 pt-5 text-center">
             <section
               className="flex w-full flex-col items-center gap-5"
               aria-label={t(($) => $.profile.card)}
