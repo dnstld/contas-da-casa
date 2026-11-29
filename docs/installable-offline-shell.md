@@ -1,7 +1,6 @@
 # Installable offline shell
 
-This is change 2/4, `installable-offline-shell`, on top of the archived, synchronized
-and accepted `deploy-auth-shell`. The original production/main baseline was
+The installable offline shell builds on the completed authentication deployment. The original production baseline was
 `d786441215a1c9e6fb2d048262fc4d09b5d79e44`.
 [Predecessor acceptance](deploy-auth-shell-acceptance.md) remains authoritative for
 provider configuration, disabled signups and canonical authentication. This change
@@ -349,7 +348,7 @@ The following is the accepted checklist. The supplied results—not this procedu
 
 No physical recovery, migration, repair, deliberate corruption/fault injection or rollback of pre-baseline experimental installations is required. No phone developer tooling, cache mutation, controller/worker inspection, production rollback or private-data inspection/export is required or authorized. Applicable deterministic, real-worker, Chromium, supplemental WebKit, hosted and production evidence may satisfy update, interrupted activation, repair, rollback, ownership, retention, integrity and privacy requirements. Retain the existing [technical evidence mapping](installable-offline-shell-verification.md#task-34-evidence-contract-revision-2026-10-22) with its coverage limits; record these as **not manually executed on the physical iPhone; covered by representative automated/hosted evidence**, not phone passes. The prior mapping's physical same-installation/rollback completion gates are superseded by this reset.
 
-A normal PM smoke check belongs to the next ordinary production update when one naturally occurs. It does not block this bootstrap phase or authorize an artificial update/production rollback now. After acceptance, later phases inherit the fresh installation context. The completed evidence authorizes sync/archive and an unmerged closure review PR; it authorizes no production/Cloudflare change, additional phone action or next product phase.
+A normal PM smoke check belongs to the next ordinary production update when one naturally occurs. It does not block this bootstrap phase or authorize an artificial update/production rollback now. After acceptance, later phases inherit the fresh installation context.
 
 ### Task 3.4 — same-installed-app lifecycle acceptance
 
@@ -490,9 +489,7 @@ with certainty, pause and report the actual production state without guessing.
 
 Task **3.3 is complete** with the PM evidence recorded above. Keep **Task 3.4
 unchecked** until its actual installed-app evidence is documented. Corrected PR #5
-production is verified; the device lifecycle gate remains pending. Keep this branch
-uncommitted and the change unarchived; later changes remain planning-only. Do not
-commit, push, open the closure PR or archive until Task 3.4 is complete.
+production is verified. At that handoff, the device lifecycle gate was pending.
 
 ## Forward requirement — later offline financial data
 
@@ -515,5 +512,3 @@ logout or recovery, and no browser website data was cleared. No migratability cl
 is made for historical experimental states. All earlier failed/inconclusive records
 remain historical. Technical lifecycle guarantees and the forward financial-data
 requirement remain explicit. The next ordinary-update PM smoke is non-blocking.
-Archive/sync and open the closure PR for independent review; do not merge it,
-change production/Cloudflare/phone state or begin the next product phase.

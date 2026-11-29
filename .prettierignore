@@ -10,4 +10,3 @@ playwright-report/
 pnpm-lock.yaml
 src/components/ui/
 .agents/
-openspec/

@@ -78,10 +78,8 @@ These are sanitized PM attestations, not values inferred from desktop automation
 
 ## Closure scope
 
-All eight `deploy-auth-shell` tasks are complete. This branch records acceptance and synchronizes/archives the deployment capability at `openspec/changes/archive/2026-10-19-deploy-auth-shell/`. It changes no application/runtime code or external settings. The three later changes remain planning-only; PWA installation, offline behavior, and profile queries remain out of scope.
+This record covers the completed initial authentication deployment. PWA installation, offline behavior, and profile queries were outside its scope.
 
 ## Final closure verification
 
-The final documentation/archive branch uses Node `24.21.0` and pnpm `10.27.0`. The complete synthetic verification suite covers formatting, lint, types, 269 unit/component tests, configuration rejection including 46 unsafe URL/metadata builds, separate local and three Pages build variants, 31 Chromium tests, repository/build/history secret scanning, and strict OpenSpec validation. CI evidence is attached to the closure PR rather than treating local checks as a CI result.
-
-`deploy-auth-shell` is archived with 8/8 tasks checked and its five deployment requirements synchronized to `openspec/specs/web-delivery/spec.md`. Strict validation after archival covers seven active change/spec items. Informational predecessor notices for future offline-profile work and a superseded combined-plan delivery delta do not change the scope or implementation state of those plans. The three later changes and preserved combined planning history are unchanged.
+The final verification used Node `24.21.0` and pnpm `10.27.0`. The complete synthetic verification suite covers formatting, lint, types, 269 unit/component tests, configuration rejection including 46 unsafe URL/metadata builds, separate local and three Pages build variants, 31 Chromium tests, and repository/build/history secret scanning. CI evidence is attached to the closure PR rather than treating local checks as a CI result.
