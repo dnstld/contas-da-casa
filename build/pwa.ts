@@ -21,8 +21,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    theme_color: '#0f1816',
-    background_color: '#0f1816',
+    theme_color: '#0a0a0a',
+    background_color: '#0a0a0a',
     prefer_related_applications: false,
     icons: [
       { src: '/icons/app-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

@@ -1,16 +1,29 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ChevronRight, Plus } from 'lucide-react';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale/pt-BR';
+import { CalendarDays, ChevronRight, Plus, WifiOff } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { CategoryForm, KindTabs } from './categories';
 import { checked, readDuplicates } from './data';
 import {
@@ -32,6 +45,71 @@ const starters = {
   expense: ['Mercado', 'Alimentação', 'Transporte', 'Moradia', 'Saúde'],
   income: ['Salário', 'Reembolso', 'Freelance', 'Investimentos'],
 };
+const transactionDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
+const calendarDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' });
+
+function TransactionDateField({ day, onChange }: { day: string; onChange: (day: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const selected = new Date(`${day}T12:00:00`);
+  return (
+    <Field>
+      <FieldLabel id="transaction-date-label" htmlFor="transaction-date">
+        Data
+      </FieldLabel>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            id="transaction-date"
+            variant="outline"
+            className="min-h-11 justify-start"
+            aria-labelledby="transaction-date-label transaction-date-value"
+          >
+            <CalendarDays aria-hidden="true" />
+            <span id="transaction-date-value">{transactionDateFormat.format(selected)}</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          aria-labelledby="transaction-date-label"
+          className="w-auto max-w-[calc(100vw-1rem)] p-0"
+          onOpenAutoFocus={(event) => {
+            const selectedDay = (
+              event.currentTarget as HTMLElement
+            ).querySelector<HTMLButtonElement>('[data-selected-single="true"]');
+            if (selectedDay) {
+              event.preventDefault();
+              selectedDay.focus();
+            }
+          }}
+        >
+          <Calendar
+            mode="single"
+            required
+            locale={ptBR}
+            labels={{
+              labelNav: () => 'Navegação do calendário',
+              labelPrevious: () => 'Mês anterior',
+              labelNext: () => 'Próximo mês',
+              labelDayButton: (date, modifiers) => {
+                const label = calendarDateFormat.format(date);
+                return `${modifiers.today ? 'Hoje, ' : ''}${label}${modifiers.selected ? ', selecionado' : ''}`;
+              },
+            }}
+            selected={selected}
+            defaultMonth={selected}
+            showOutsideDays={false}
+            className="p-2 [--cell-size:clamp(2rem,9vw,2.75rem)]"
+            onSelect={(value) => {
+              onChange(format(value, 'yyyy-MM-dd'));
+              setOpen(false);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </Field>
+  );
+}
 
 function filterName(name: string) {
   return name
@@ -253,15 +331,9 @@ export function TransactionForm({
 
   function categoryChoices(values: Category[]) {
     return values.map((value) => (
-      <Button
-        key={value.id}
-        type="button"
-        variant="ghost"
-        className="h-auto min-h-10 justify-start whitespace-normal"
-        onClick={() => selectCategory(value)}
-      >
+      <CommandItem key={value.id} value={value.id} onSelect={() => selectCategory(value)}>
         {value.name}
-      </Button>
+      </CommandItem>
     ));
   }
   const title = {
@@ -273,29 +345,28 @@ export function TransactionForm({
   }[step];
   if (online && !authorized) return null;
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(open) => {
         if (!open && !pending.current) close();
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[90dvh] overflow-y-auto"
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
+      <SheetContent onCloseAutoFocus={(event) => event.preventDefault()}>
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>
             {step === 'duplicate'
               ? 'Já existe um registro com a mesma data, categoria e valor.'
               : wallet.name}
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
         {!online && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Você está offline. Reconecte-se para salvar alterações.
-          </p>
+          <Alert role="status">
+            <WifiOff aria-hidden="true" />
+            <AlertDescription>
+              Você está offline. Reconecte-se para salvar alterações.
+            </AlertDescription>
+          </Alert>
         )}
         {error && (
           <FinanceState
@@ -332,16 +403,7 @@ export function TransactionForm({
                 setItemId(null);
               }}
             />
-            <Field>
-              <FieldLabel htmlFor="transaction-date">Data</FieldLabel>
-              <Input
-                id="transaction-date"
-                type="date"
-                required
-                value={day}
-                onChange={(event) => setDay(event.target.value)}
-              />
-            </Field>
+            <TransactionDateField day={day} onChange={setDay} />
             <Field>
               <FieldLabel htmlFor="transaction-amount">Valor</FieldLabel>
               <div className="relative">
@@ -495,13 +557,54 @@ export function TransactionForm({
         )}
         {step === 'category' && (
           <div className="space-y-3">
-            <Input
-              autoFocus
-              aria-label="Buscar categoria"
-              placeholder="Buscar categoria"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            <Command label="Buscar categoria" shouldFilter={false}>
+              <CommandInput
+                autoFocus
+                placeholder="Buscar categoria"
+                value={search}
+                onValueChange={setSearch}
+              />
+              <CommandList label="Categorias">
+                <CommandEmpty>Nenhuma categoria encontrada.</CommandEmpty>
+                {!!mostUsed.length && (
+                  <CommandGroup heading="Mais usadas">{categoryChoices(mostUsed)}</CommandGroup>
+                )}
+                {!!rest.length && (
+                  <CommandGroup heading="Categorias">{categoryChoices(rest)}</CommandGroup>
+                )}
+                {!!archived.length && (
+                  <CommandGroup heading="Arquivadas">
+                    {archived.map((value) => (
+                      <CommandItem
+                        key={value.id}
+                        value={value.id}
+                        disabled={!online || busy}
+                        onSelect={() =>
+                          void run(async () => {
+                            const restored = checked(
+                              await client
+                                .from('categories')
+                                .update({ archived_at: null })
+                                .eq('wallet_id', wallet.id)
+                                .eq('id', value.id)
+                                .select('id,name,type,archived_at')
+                                .single<Category>(),
+                            );
+                            setCategories((list) =>
+                              list.map((entry) => (entry.id === restored.id ? restored : entry)),
+                            );
+                            selectCategory(restored);
+                            onSaved();
+                          })
+                        }
+                      >
+                        {value.name} · Restaurar
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                )}
+              </CommandList>
+            </Command>
             <Button
               variant="outline"
               disabled={!online}
@@ -509,54 +612,6 @@ export function TransactionForm({
             >
               <Plus /> Nova categoria
             </Button>
-            {!!mostUsed.length && (
-              <div className="grid">
-                <h3 className="text-sm font-bold">Mais usadas</h3>
-                {categoryChoices(mostUsed)}
-              </div>
-            )}
-            {!!rest.length && (
-              <div className="grid">
-                <h3 className="text-sm font-bold">Categorias</h3>
-                {categoryChoices(rest)}
-              </div>
-            )}
-            {!!archived.length && (
-              <div className="grid">
-                <h3 className="text-sm font-bold">Arquivadas</h3>
-                {archived.map((value) => (
-                  <Button
-                    key={value.id}
-                    variant="ghost"
-                    className="justify-start"
-                    disabled={!online || busy}
-                    onClick={() =>
-                      void run(async () => {
-                        const restored = checked(
-                          await client
-                            .from('categories')
-                            .update({ archived_at: null })
-                            .eq('wallet_id', wallet.id)
-                            .eq('id', value.id)
-                            .select('id,name,type,archived_at')
-                            .single<Category>(),
-                        );
-                        setCategories((list) =>
-                          list.map((entry) => (entry.id === restored.id ? restored : entry)),
-                        );
-                        selectCategory(restored);
-                        onSaved();
-                      })
-                    }
-                  >
-                    {value.name} · Restaurar
-                  </Button>
-                ))}
-              </div>
-            )}
-            {!filtered.length && !archived.length && (
-              <p className="text-sm text-muted-foreground">Nenhuma categoria encontrada.</p>
-            )}
             <Button variant="ghost" onClick={() => move('form')}>
               Voltar
             </Button>
@@ -580,31 +635,35 @@ export function TransactionForm({
         )}
         {step === 'item' && (
           <div className="space-y-3">
-            <Input
-              autoFocus
-              aria-label="Descrição"
-              placeholder="Buscar ou digitar descrição"
-              value={search}
-              maxLength={100}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <div className="grid">
-              {matchingItems
-                .filter((value) => filterName(value.name).includes(query))
-                .map((value) => (
-                  <Button
-                    key={value.id}
-                    variant="ghost"
-                    className="justify-between"
-                    onClick={() => selectItem(value)}
-                  >
-                    <span className="truncate">{value.name}</span>
-                    {value.default_amount_cents
-                      ? money(value.default_amount_cents, wallet.currency)
-                      : null}
-                  </Button>
-                ))}
-            </div>
+            <Command label="Descrição" shouldFilter={false}>
+              <CommandInput
+                autoFocus
+                placeholder="Buscar ou digitar descrição"
+                value={search}
+                maxLength={100}
+                onValueChange={setSearch}
+              />
+              <CommandList label="Descrições salvas">
+                <CommandEmpty>Nenhuma descrição salva encontrada.</CommandEmpty>
+                {matchingItems
+                  .filter((value) => filterName(value.name).includes(query))
+                  .map((value) => (
+                    <CommandItem
+                      key={value.id}
+                      value={value.id}
+                      className="justify-between"
+                      onSelect={() => selectItem(value)}
+                    >
+                      <span className="min-w-0 break-words">{value.name}</span>
+                      {value.default_amount_cents ? (
+                        <span className="shrink-0 tabular-nums">
+                          {money(value.default_amount_cents, wallet.currency)}
+                        </span>
+                      ) : null}
+                    </CommandItem>
+                  ))}
+              </CommandList>
+            </Command>
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="ghost" onClick={() => move('form')}>
                 Voltar
@@ -669,7 +728,7 @@ export function TransactionForm({
             </div>
           </>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

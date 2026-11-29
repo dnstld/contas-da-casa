@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Shell } from '@/components/Shell';
 import { useAuth } from './context';
 import { exchangeOnce, readCallback } from './callback';
 import { Feedback } from './Feedback';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { LoginSkeleton } from './LoginForm';
 import type { AuthMessage } from './errors';
 import { authenticationAllowed } from '@/lib/deployment';
 import { scrubCallbackUrl } from '@/lib/callbackRoute';
@@ -35,9 +37,9 @@ export function AuthCallback() {
     };
   }, [client, input, navigate]);
 
-  if (!message) return <p role="status">{t(($) => $.auth.callbackLoading)}</p>;
+  if (!message) return <LoginSkeleton message={t(($) => $.auth.callbackLoading)} />;
   return (
-    <>
+    <Shell>
       <Feedback message={operationMessage ?? message} />
       <GoogleSignInButton />
       <Button asChild variant="outline">
@@ -45,6 +47,6 @@ export function AuthCallback() {
           {t(($) => $.common.back)}
         </Link>
       </Button>
-    </>
+    </Shell>
   );
 }

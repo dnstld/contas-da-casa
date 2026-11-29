@@ -6,6 +6,8 @@ export const ptBR = {
     connectionRetry: 'Testar a conexão',
   },
   auth: {
+    loginTitle: 'Bem-vindo de volta',
+    loginSubtitle: 'Faça login com sua conta do Google',
     loading: 'Preparando seu espaço…',
     signIn: 'Entrar com o Google',
     signingIn: 'Conectando ao Google…',

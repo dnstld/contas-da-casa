@@ -1,19 +1,27 @@
 import { useContext, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CircleAlert } from 'lucide-react';
 import { AuthContext } from '@/auth/context';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { isCallbackPath } from '@/lib/callbackRoute';
 import { pwaSnapshot, repairStaticShell, subscribePwa } from './lifecycle';
 
-export function PwaFeedback() {
+export function PwaFeedback({ hideReadiness = false }: { hideReadiness?: boolean }) {
   const { t } = useTranslation();
   const auth = useContext(AuthContext);
   const blocked =
     !!auth?.pending || auth?.status === 'initializing' || isCallbackPath(location.pathname);
   const state = useSyncExternalStore(subscribePwa, pwaSnapshot);
+  const showNotifications = !hideReadiness || state.waiting || state.repaired || state.recovery;
   return (
-    <aside className="mt-6 space-y-3 text-center text-sm text-muted-foreground" aria-live="polite">
-      <p data-testid="offline-readiness">
+    <aside
+      className={
+        showNotifications ? 'mt-6 space-y-3 text-center text-sm text-muted-foreground' : 'sr-only'
+      }
+      aria-live="polite"
+    >
+      <p className={hideReadiness ? 'sr-only' : undefined} data-testid="offline-readiness">
         {state.readiness === 'ready'
           ? t(($) => $.pwa.ready)
           : state.readiness === 'prepared'
@@ -25,18 +33,21 @@ export function PwaFeedback() {
       {state.waiting && <p>{t(($) => $.pwa.waiting)}</p>}
       {state.repaired && <p>{t(($) => $.pwa.repaired)}</p>}
       {state.recovery && !state.repaired && (
-        <>
-          <p role="alert">{t(($) => $.pwa.recovery)}</p>
-          {!blocked && (
-            <Button
-              variant="outline"
-              disabled={state.repairing}
-              onClick={() => void repairStaticShell(blocked)}
-            >
-              {t(($) => $.pwa.repair)}
-            </Button>
-          )}
-        </>
+        <Alert className="text-left">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>
+            <p>{t(($) => $.pwa.recovery)}</p>
+            {!blocked && (
+              <Button
+                variant="outline"
+                disabled={state.repairing}
+                onClick={() => void repairStaticShell(blocked)}
+              >
+                {t(($) => $.pwa.repair)}
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
     </aside>
   );

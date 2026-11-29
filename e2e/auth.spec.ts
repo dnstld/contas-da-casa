@@ -1,6 +1,30 @@
 import { test, expect } from './fixtures';
 import { callbackPaths } from '../test/callbackPaths';
 
+test('renders the startup skeleton before the app script finishes loading', async ({ page }) => {
+  const release = Promise.withResolvers<void>();
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+    await release.promise;
+    await route.fallback();
+  });
+
+  await page.goto('/', { waitUntil: 'commit' });
+  const status = page.getByRole('status');
+  const skeleton = status.locator('[data-slot="skeleton"]').first();
+  try {
+    await expect(status).toContainText('Preparando seu espaço');
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton).toHaveCSS('animation-name', 'pulse');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(skeleton).toHaveCSS('animation-name', 'none');
+    await expect(page.getByRole('button')).toHaveCount(0);
+  } finally {
+    release.resolve();
+  }
+  await expect(page.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible();
+  await expect(status).toHaveCount(0);
+});
+
 for (const path of callbackPaths) {
   test(`authorized callback captures the code from ${path} and exchanges only once`, async ({
     page,
@@ -10,12 +34,12 @@ for (const path of callbackPaths) {
     auth.returnPath = path;
     await page.goto('/');
     await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
     await expect(page).toHaveURL(`${baseURL}/`);
     expect(auth.exchanges).toBe(1);
     await page.reload();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
     expect(auth.exchanges).toBe(1);
   });
@@ -34,7 +58,8 @@ for (const width of [360, 1280]) {
       true,
     );
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    if (width === 360) await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -122,7 +147,7 @@ test('failed code exchange offers a fresh login without automatic code replay', 
   expect(auth.exchanges).toBe(1);
   auth.mode = 'success';
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
   expect(auth.exchanges).toBe(2);
 });
@@ -131,7 +156,7 @@ test('broken avatar keeps the authenticated identity usable', async ({ page, aut
   auth.brokenAvatar = true;
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Foto de perfil indisponível' })).toBeVisible();
   await expect(page.getByText('person@example.test')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sair' })).toBeEnabled();
@@ -144,7 +169,7 @@ test('profile failures remain localized and retry only the current-user read', a
   auth.profileMode = 'malformed';
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('carregar seu perfil com segurança');
   await expect(page.getByText('person@example.test')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toHaveCount(0);
@@ -159,7 +184,7 @@ test('a missing profile never fabricates a database card', async ({ page, auth }
   auth.profileMode = 'missing';
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByText('Seu perfil no banco de dados não está disponível.')).toBeVisible();
   await expect(page.getByText('person@example.test')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toHaveCount(0);
@@ -173,14 +198,22 @@ test('one localized current-user card stays on the root route at narrow width', 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
   await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await expect(page.getByRole('main', { name: 'Carteiras' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await expect(page.getByRole('main', { name: 'Configurações' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Test Person' })).toHaveCount(1);
   await expect(page.getByText('person@example.test')).toHaveCount(1);
   expect(auth.profileReads).toBe(1);
   await page.goto('/profiles');
   await expect(page).toHaveURL('http://127.0.0.1:4173/');
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(1);
   await expect(page.getByRole('img', { name: 'Foto do perfil de Test Person' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -189,11 +222,11 @@ test('one localized current-user card stays on the root route at narrow width', 
 test('current-session sign-out is reflected in a second tab', async ({ page, context }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
   const second = await context.newPage();
   await second.goto('/');
-  await second.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await second.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(second.getByRole('heading', { name: 'Test Person' })).toBeVisible();
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(second.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible();
@@ -207,14 +240,14 @@ test('PKCE callback, session restoration, Brazilian Portuguese, and local sign-o
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
   await expect(page.getByText('person@example.test')).toBeVisible();
   await expect(page.getByRole('img', { name: 'Foto do perfil de Test Person' })).toBeVisible();
   await expect(page).toHaveURL('http://127.0.0.1:4173/');
   expect(auth.exchanges).toBe(1);
   await page.reload();
-  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await page.getByRole('button', { name: 'Sair' }).click();

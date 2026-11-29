@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { safeAvatarUrl } from '@/lib/avatarUrl';
 
 export const currentProfileProjection = 'id,display_name,avatar_url,updated_at' as const;
 
@@ -13,15 +14,6 @@ export class ProfileReadError extends Error {
   constructor() {
     super('Current-user profile is unavailable');
     this.name = 'ProfileReadError';
-  }
-}
-
-function safeAvatarUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
-  } catch {
-    return null;
   }
 }
 
@@ -40,7 +32,7 @@ export function parseCurrentProfile(value: unknown, ownerId: string): CurrentPro
   return {
     id: ownerId,
     displayName: row.display_name,
-    avatarUrl: row.avatar_url === null ? null : safeAvatarUrl(row.avatar_url),
+    avatarUrl: safeAvatarUrl(row.avatar_url),
     updatedAt: row.updated_at,
   };
 }

@@ -1,6 +1,6 @@
 import { ContasMark } from '@/components/ContasMark';
-import { useState } from 'react';
-import { CalendarDays, List, Plus, Shapes, Wallet as WalletIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CalendarDays, Menu, Plus, Settings, Shapes, Wallet as WalletIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -10,7 +10,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { monthLabels, periodLabel, shortcuts, type Period, type View, type Wallet } from './model';
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import {
+  monthLabels,
+  periodLabel,
+  shortcuts,
+  viewLabels,
+  type Period,
+  type View,
+  type Wallet,
+} from './model';
 
 function PeriodPicker({
   period,
@@ -43,10 +60,11 @@ function PeriodPicker({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          className="min-h-11 shrink-0"
+          className="min-h-11 w-full min-w-0"
           aria-label={`Selecionar período, ${periodLabel(period)}`}
         >
-          <CalendarDays aria-hidden="true" /> {periodLabel(period)}
+          <CalendarDays aria-hidden="true" />
+          <span className="truncate">{periodLabel(period)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] space-y-4">
@@ -98,7 +116,7 @@ function PeriodPicker({
   );
 }
 
-export function FinanceHeader({
+export function FinanceFilters({
   view,
   wallets,
   active,
@@ -115,41 +133,45 @@ export function FinanceHeader({
   onPeriod: (period: Period) => void;
   firstYear: number;
 }) {
+  if (view === 'settings' || (!active && view === 'wallets')) return null;
   return (
-    <header className="finance-header fixed inset-x-0 top-0 z-30 border-b bg-background">
-      <div className="finance-column flex h-[4.5rem] items-center justify-between gap-3">
-        <ContasMark className="size-8 shrink-0 rounded-md" alt="Contas da casa" />
-        <div className="flex min-w-0 items-center gap-2">
-          {active && (
-            <Select value={active.id} onValueChange={onWallet}>
-              <SelectTrigger className="min-h-11 min-w-0" aria-label="Carteira ativa">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {wallets.map(({ id, name }) => (
-                  <SelectItem key={id} value={id}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {view !== 'wallets' && (
-            <PeriodPicker period={period} onChange={onPeriod} firstYear={firstYear} />
-          )}
-        </div>
-      </div>
-    </header>
+    <div className="finance-column grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 pt-3">
+      {active && (
+        <Select value={active.id} onValueChange={onWallet}>
+          <SelectTrigger className="min-h-11 w-full min-w-0" aria-label="Carteira ativa">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {wallets.map(({ id, name }) => (
+              <SelectItem key={id} value={id}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {view !== 'wallets' && (
+        <PeriodPicker period={period} onChange={onPeriod} firstYear={firstYear} />
+      )}
+    </div>
   );
 }
 
 const links = [
-  { id: 'transactions', label: 'Transações', Icon: List },
-  { id: 'categories', label: 'Categorias', Icon: Shapes },
-  { id: 'wallets', label: 'Carteiras', Icon: WalletIcon },
+  { id: 'categories', Icon: Shapes },
+  { id: 'wallets', Icon: WalletIcon },
+  { id: 'settings', Icon: Settings },
 ] as const;
 
-export function FinanceDock({
+function AddTransactionButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <Button className="min-h-11 rounded-full" disabled={disabled} onClick={onClick}>
+      <Plus aria-hidden="true" /> Nova transação
+    </Button>
+  );
+}
+
+export function FinanceNavbar({
   view,
   onNavigate,
   onAdd,
@@ -160,36 +182,107 @@ export function FinanceDock({
   onAdd: () => void;
   canAdd: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const brand = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+  const addOnClose = useRef(false);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 48rem)');
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) setOpen(false);
+    }
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
+
+  const pages = links.map(({ id, Icon }) => (
+    <Button
+      key={id}
+      variant={view === id ? 'secondary' : 'ghost'}
+      className="min-h-11 justify-start rounded-full"
+      aria-current={view === id ? 'page' : undefined}
+      onClick={() => {
+        setOpen(false);
+        onNavigate(id);
+      }}
+    >
+      <Icon aria-hidden="true" /> {viewLabels[id]}
+    </Button>
+  ));
+
   return (
-    <div className="finance-dock pointer-events-none fixed inset-x-0 z-30 flex items-center justify-center gap-2 px-4">
-      <nav
-        aria-label="Menu principal"
-        className="pointer-events-auto flex gap-1 rounded-full border bg-card p-1.5 shadow-lg"
-      >
-        {links.map(({ id, label, Icon }) => (
-          <Button
-            key={id}
-            variant={view === id ? 'secondary' : 'ghost'}
-            className="min-h-11 min-w-11 rounded-full"
-            aria-label={label}
-            aria-current={view === id ? 'page' : undefined}
-            onClick={() => onNavigate(id)}
-          >
-            <Icon aria-hidden="true" /> <span className="hidden sm:inline">{label}</span>
-          </Button>
-        ))}
-      </nav>
-      {view === 'transactions' && (
+    <header className="finance-header shrink-0">
+      <div className="mx-auto flex max-w-lg items-center justify-between gap-2 rounded-full bg-card p-1 shadow-lg ring-1 ring-border md:w-fit md:max-w-none md:gap-3">
         <Button
-          aria-label="Nova transação"
-          className="pointer-events-auto size-12 rounded-full shadow-lg"
-          size="icon"
-          disabled={!canAdd}
-          onClick={onAdd}
+          ref={brand}
+          variant="ghost"
+          className="min-h-11 rounded-full px-3 font-semibold"
+          aria-current={view === 'transactions' ? 'page' : undefined}
+          onClick={() => onNavigate('transactions')}
         >
-          <Plus aria-hidden="true" />
+          <ContasMark className="size-7 rounded-full" alt="" />
+          Contas da casa
         </Button>
-      )}
-    </div>
+        <nav aria-label="Menu principal" className="hidden items-center gap-1 md:flex">
+          {pages}
+        </nav>
+        {view === 'transactions' && (
+          <div className="hidden md:block">
+            <AddTransactionButton disabled={!canAdd} onClick={onAdd} />
+          </div>
+        )}
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button
+              ref={menu}
+              variant="ghost"
+              size="icon"
+              className="size-11 rounded-full md:hidden"
+              aria-label="Abrir menu principal"
+            >
+              <Menu aria-hidden="true" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              const trigger = menu.current?.getClientRects().length ? menu.current : brand.current;
+              trigger?.focus();
+              if (addOnClose.current) {
+                addOnClose.current = false;
+                onAdd();
+              }
+            }}
+          >
+            <SheetHeader className="flex-row items-center justify-between text-left">
+              <SheetTitle>Menu principal</SheetTitle>
+              <SheetDescription className="sr-only">Navegação do Contas da casa</SheetDescription>
+              <SheetClose asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 rounded-full"
+                  aria-label="Fechar menu"
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </SheetClose>
+            </SheetHeader>
+            <nav aria-label="Menu principal" className="grid gap-1">
+              {pages}
+            </nav>
+            {view === 'transactions' && (
+              <AddTransactionButton
+                disabled={!canAdd}
+                onClick={() => {
+                  addOnClose.current = true;
+                  setOpen(false);
+                }}
+              />
+            )}
+          </SheetContent>
+        </Sheet>
+      </div>
+    </header>
   );
 }

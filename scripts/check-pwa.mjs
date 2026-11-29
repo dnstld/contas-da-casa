@@ -16,12 +16,12 @@ export function checkPwa(outDir) {
   for (const key of ['id', 'scope', 'start_url']) assert.equal(manifest[key], '/');
   for (const key of ['name', 'short_name']) assert.equal(manifest[key], 'Contas da casa');
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.theme_color, '#0f1816');
-  assert.equal(manifest.background_color, '#0f1816');
+  assert.equal(manifest.theme_color, '#0a0a0a');
+  assert.equal(manifest.background_color, '#0a0a0a');
   assert.equal(manifest.prefer_related_applications, false);
   const html = read('index.html').toString();
   assert.match(html, /rel="manifest" href="\/manifest.webmanifest"/);
-  assert.match(html, /name="theme-color" content="#0f1816"/);
+  assert.match(html, /name="theme-color" content="#0a0a0a"/);
   assert.match(html, /viewport-fit=cover/);
   assert.doesNotMatch(html, /user-scalable|maximum-scale/);
   assert.match(html, /apple-mobile-web-app-capable.*yes/);

@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { FinanceHeader, FinanceDock } from './chrome';
+import type { CurrentProfile } from '@/profile/currentProfile';
+import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
 import { readTransactions, readWalletData, readWallets } from './data';
-import { periodRange, type Period, type Transaction, type View, type Wallet } from './model';
+import { FinanceLoading } from './loading';
+import {
+  periodRange,
+  viewLabels,
+  type Period,
+  type Transaction,
+  type View,
+  type Wallet,
+} from './model';
 import { FinanceState, LoadError } from './state';
 import { TransactionForm } from './transaction-form';
-import { Totals, TransactionList } from './transactions';
+import { Totals, TotalsSkeleton, TransactionList } from './transactions';
 import { useOnline, useResource } from './use-resource';
 import { Wallets } from './wallets';
 
@@ -16,12 +25,14 @@ export function FinanceWorkspace({
   client,
   userId,
   account,
+  profile,
   connected = true,
   accountIsCurrent,
 }: {
   client: SupabaseClient;
   userId: string;
   account: ReactNode;
+  profile: CurrentProfile | null;
   connected?: boolean;
   accountIsCurrent: () => boolean;
 }) {
@@ -69,9 +80,17 @@ export function FinanceWorkspace({
       [activeId, client],
     ),
   );
-  const members = details.data?.members.filter((member) =>
-    active?.memberIds.includes(member.user_id),
-  );
+  const members = details.data?.members
+    .filter((member) => active?.memberIds.includes(member.user_id))
+    .map((member) =>
+      profile?.id === member.user_id
+        ? {
+            ...member,
+            display_name: profile.displayName ?? member.display_name,
+            avatar_url: profile.avatarUrl ?? member.avatar_url,
+          }
+        : member,
+    );
   const transactions = useResource(
     activeId ? `${access.epoch}:${activeId}:${start}:${end}` : null,
     online,
@@ -115,6 +134,13 @@ export function FinanceWorkspace({
     list.retry();
   }
 
+  const loadingWallets = online && !list.error && !list.data;
+  const loadingRecords =
+    online &&
+    !!active &&
+    !details.error &&
+    !transactions.error &&
+    (!details.data || !transactions.data);
   const unavailable = !online ? (
     <FinanceState
       kind="offline"
@@ -124,9 +150,7 @@ export function FinanceWorkspace({
   ) : list.error ? (
     <LoadError retry={list.retry} />
   ) : !list.data ? (
-    <p role="status" className="py-5 text-sm text-muted-foreground">
-      Carregando carteiras…
-    </p>
+    <FinanceLoading message="Carregando carteiras…" view={view} />
   ) : !active ? (
     <FinanceState
       title="Nenhuma carteira"
@@ -138,9 +162,7 @@ export function FinanceWorkspace({
   ) : transactions.error ? (
     <LoadError retry={transactions.retry} />
   ) : !details.data || !transactions.data ? (
-    <p role="status" className="py-5 text-sm text-muted-foreground">
-      Carregando registros…
-    </p>
+    <FinanceLoading message="Carregando registros…" view={view} />
   ) : null;
 
   const ready = online && active && details.data && transactions.data;
@@ -151,7 +173,8 @@ export function FinanceWorkspace({
 
   return (
     <div className="finance-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
-      <FinanceHeader
+      <FinanceNavbar view={view} onNavigate={navigate} onAdd={() => edit()} canAdd={!!ready} />
+      <FinanceFilters
         view={view}
         wallets={wallets}
         active={active}
@@ -165,13 +188,7 @@ export function FinanceWorkspace({
       />
       <main
         className="finance-column flex min-h-0 flex-1 flex-col pt-4"
-        aria-label={
-          view === 'transactions'
-            ? 'Transações'
-            : view === 'categories'
-              ? 'Categorias'
-              : 'Carteiras'
-        }
+        aria-label={viewLabels[view]}
       >
         {view === 'transactions' && ready && (
           <Totals
@@ -180,8 +197,11 @@ export function FinanceWorkspace({
             currency={active.currency}
           />
         )}
+        {view === 'transactions' && (loadingWallets || loadingRecords) && <TotalsSkeleton />}
         <div className="finance-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {view === 'wallets' ? (
+          {view === 'settings' ? (
+            account
+          ) : view === 'wallets' ? (
             <>
               {unavailable && (!online || list.error || !list.data) && unavailable}
               <Wallets
@@ -191,7 +211,6 @@ export function FinanceWorkspace({
                 client={client}
                 online={online && !!list.data}
                 change={updateWallets}
-                account={account}
               />
             </>
           ) : (
@@ -205,6 +224,7 @@ export function FinanceWorkspace({
                     currency={active.currency}
                     members={members!}
                     showMembers={active.memberIds.length > 1}
+                    showDayTotals
                     onEdit={edit}
                   />
                 ) : (
@@ -230,7 +250,6 @@ export function FinanceWorkspace({
           )}
         </div>
       </main>
-      <FinanceDock view={view} onNavigate={navigate} onAdd={() => edit()} canAdd={!!ready} />
       {visibleDraft && (
         <TransactionForm
           current={visibleDraft.current}

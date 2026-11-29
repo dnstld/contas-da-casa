@@ -1,5 +1,7 @@
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   dayLabel,
   memberName,
@@ -10,6 +12,20 @@ import {
   type Member,
   type Transaction,
 } from './model';
+
+const transactionCardContent = 'flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left';
+const totalsRow = 'mb-2 grid shrink-0 grid-cols-2 gap-x-3 border-b pb-2';
+const totalLabel = 'text-xs text-muted-foreground';
+const totalAmount = 'text-xl font-bold tabular-nums wrap-anywhere';
+
+function initials(name?: string | null) {
+  const words = (name ?? '').trim().split(/\s+/);
+  const first = words[0];
+  if (!first) return '?';
+  return (
+    words.length === 1 ? first.slice(0, 2) : first[0] + words[words.length - 1][0]
+  ).toUpperCase();
+}
 
 export function Totals({
   rows,
@@ -24,18 +40,31 @@ export function Totals({
   const totals = { expense: 0, income: 0 };
   for (const category of categories) totals[category.type] += summary.get(category.id)?.amount ?? 0;
   return (
-    <dl className="mb-2 space-y-2 border-b pb-4">
+    <dl className={totalsRow}>
       <div>
-        <dt className="text-sm text-muted-foreground">Gastos</dt>
-        <dd className="text-3xl font-bold tabular-nums">{money(totals.expense, currency)}</dd>
+        <dt className={totalLabel}>Gastos</dt>
+        <dd className={totalAmount}>{money(totals.expense, currency)}</dd>
       </div>
-      <div>
-        <dt className="text-sm text-muted-foreground">Entradas</dt>
-        <dd className="text-lg font-bold text-positive tabular-nums">
-          {money(totals.income, currency)}
-        </dd>
+      <div className="text-right">
+        <dt className={totalLabel}>Entradas</dt>
+        <dd className={`${totalAmount} text-positive`}>{money(totals.income, currency)}</dd>
       </div>
     </dl>
+  );
+}
+
+export function TotalsSkeleton() {
+  return (
+    <div className={totalsRow} aria-hidden="true">
+      <div className="grid content-start gap-2">
+        <Skeleton className="h-3 w-12 max-w-full" />
+        <Skeleton className="h-6 w-28 max-w-full" />
+      </div>
+      <div className="grid content-start justify-items-end gap-2">
+        <Skeleton className="h-3 w-14 max-w-full" />
+        <Skeleton className="h-6 w-28 max-w-full" />
+      </div>
+    </div>
   );
 }
 
@@ -45,6 +74,7 @@ export function TransactionList({
   currency,
   members,
   showMembers,
+  showDayTotals = false,
   onEdit,
 }: {
   rows: Transaction[];
@@ -52,27 +82,37 @@ export function TransactionList({
   currency: Currency;
   members: Member[];
   showMembers: boolean;
+  showDayTotals?: boolean;
   onEdit?: (transaction: Transaction) => void;
 }) {
-  const days = new Map<string, Transaction[]>();
-  for (const row of rows) {
-    const day = days.get(row.occurred_at);
-    if (day) day.push(row);
-    else days.set(row.occurred_at, [row]);
-  }
   const byCategory = new Map(categories.map((category) => [category.id, category]));
+  const days = new Map<string, { transactions: Transaction[]; expenses: number }>();
+  for (const row of rows) {
+    const day = days.get(row.occurred_at) ?? { transactions: [], expenses: 0 };
+    day.transactions.push(row);
+    if (byCategory.get(row.category_id)?.type === 'expense') day.expenses += row.amount_cents;
+    days.set(row.occurred_at, day);
+  }
   const byMember = new Map(members.map((member) => [member.user_id, member]));
   return (
-    <div className="divide-y">
-      {[...days].map(([date, transactions]) => (
+    <div>
+      {[...days].map(([date, { transactions, expenses }]) => (
         <section key={date} aria-label={dayLabel(date)} className="space-y-1 py-3">
-          <h2 className="text-sm font-bold text-muted-foreground">{dayLabel(date)}</h2>
-          <ul className="divide-y divide-border/60">
+          <h2 className="flex flex-wrap items-baseline gap-x-3 text-sm font-bold text-muted-foreground">
+            {dayLabel(date)}
+            {showDayTotals && (
+              <span className="ms-auto text-end tabular-nums wrap-anywhere">
+                <span className="sr-only">Gastos do dia </span>
+                {money(expenses, currency)}
+              </span>
+            )}
+          </h2>
+          <ul className="space-y-2">
             {transactions.map((item) => {
               const category = byCategory.get(item.category_id);
               const income = category?.type === 'income';
-              const Icon = income ? ArrowDownLeft : ArrowUpRight;
               const beneficiary = item.on_behalf_of || item.created_by;
+              const subject = beneficiary ? byMember.get(beneficiary) : undefined;
               const attribution =
                 showMembers && beneficiary
                   ? [
@@ -89,11 +129,12 @@ export function TransactionList({
                   : '';
               const content = (
                 <>
-                  <span
-                    className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${income ? 'bg-positive-surface text-positive' : 'bg-negative-surface text-destructive'}`}
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
+                  <Avatar aria-hidden="true" className="size-9">
+                    {subject?.avatar_url && (
+                      <AvatarImage src={subject.avatar_url} alt="" referrerPolicy="no-referrer" />
+                    )}
+                    <AvatarFallback>{initials(subject?.display_name)}</AvatarFallback>
+                  </Avatar>
                   <span className="min-w-0 flex-1 text-left">
                     <span className="block break-words text-sm font-bold">
                       {category?.name ?? 'Categoria indisponível'}
@@ -110,25 +151,28 @@ export function TransactionList({
                     )}
                   </span>
                   <span
-                    className={`shrink-0 text-sm font-bold tabular-nums ${income ? 'text-positive' : ''}`}
+                    className={`shrink-0 text-sm font-bold whitespace-nowrap tabular-nums ${income ? 'text-positive' : ''}`}
                   >
+                    {category && (income ? '+' : '−')}
                     {money(item.amount_cents, currency)}
                   </span>
                 </>
               );
               return (
                 <li key={item.id}>
-                  {onEdit ? (
-                    <Button
-                      onClick={() => onEdit(item)}
-                      variant="ghost"
-                      className="h-auto min-h-12 w-full justify-start gap-3 px-0 py-2 whitespace-normal"
-                    >
-                      {content}
-                    </Button>
-                  ) : (
-                    <div className="flex min-h-12 items-center gap-3 py-2">{content}</div>
-                  )}
+                  <Card className="py-0">
+                    {onEdit ? (
+                      <Button
+                        onClick={() => onEdit(item)}
+                        variant="ghost"
+                        className={`${transactionCardContent} h-auto justify-start rounded-xl whitespace-normal`}
+                      >
+                        {content}
+                      </Button>
+                    ) : (
+                      <div className={transactionCardContent}>{content}</div>
+                    )}
+                  </Card>
                 </li>
               );
             })}

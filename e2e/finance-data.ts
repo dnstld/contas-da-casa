@@ -75,6 +75,9 @@ export function financeFixture() {
     },
   ];
   const failures = { transaction: false, transactionResponse: false };
+  const avatarUrls: Record<string, string> = {
+    [familyMember]: 'https://images.example.test/avatar.png',
+  };
 
   async function handle(route: Route) {
     const request = route.request();
@@ -103,6 +106,7 @@ export function financeFixture() {
             user_id,
             display_name: memberNames[user_id] ?? 'Outra pessoa',
             email: null,
+            avatar_url: avatarUrls[user_id] ?? null,
           })) ?? [],
         );
       }
@@ -236,5 +240,5 @@ export function financeFixture() {
         return undefined;
     }
   }
-  return { handle, wallets, categories, rows, failures };
+  return { handle, wallets, categories, rows, failures, avatarUrls };
 }

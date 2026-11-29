@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { safeAvatarUrl } from '@/lib/avatarUrl';
 import type { Category, CategoryItem, Member, Transaction, Wallet } from './model';
 
 type Result<T> = { data: T | null; error: unknown };
@@ -67,7 +68,10 @@ export function readWalletData(client: SupabaseClient, walletId: string, signal:
       .abortSignal(signal)
       .then(({ data, error }) => {
         if (error || !Array.isArray(data)) throw error || new Error('Participantes indisponíveis.');
-        return data as Member[];
+        return (data as Member[]).map((member) => ({
+          ...member,
+          avatar_url: safeAvatarUrl(member.avatar_url),
+        }));
       }),
     client
       .from('transactions')

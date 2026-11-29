@@ -148,13 +148,13 @@ test('manifest diagnostics, standalone metadata and no service-worker support fa
     expect(JSON.parse(manifest.data!)).toMatchObject({
       id: '/',
       name: 'Contas da casa',
-      theme_color: '#0f1816',
-      background_color: '#0f1816',
+      theme_color: '#0a0a0a',
+      background_color: '#0a0a0a',
     });
     expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 24, 22)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'oklch(0.145 0 0)');
     expect(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')).toBe(
       '/icons/apple-touch-icon.png',
     );
@@ -248,10 +248,10 @@ test('Auth, OAuth, token, API, avatars and arbitrary static queries bypass every
     await page.goto('https://accounts.google.com/o/oauth2/v2/auth?code=synthetic-private-marker');
     await page.goto(host.origin);
     await page.getByRole('button', { name: /^(Sign in with Google|Entrar com o Google)$/ }).click();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
     await page.reload();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
     await expect(
@@ -355,12 +355,12 @@ test('the production worker never persists the online current-user profile or fi
     await prepared(page, host.origin);
     await page.getByRole('button', { name: /^(Sign in with Google|Entrar com o Google)$/ }).click();
     await expect(page.getByText('Feira', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(1);
     expect(profileReads).toBe(1);
     await page.reload();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(1);
     expect(profileReads).toBe(2);
 
@@ -387,7 +387,7 @@ test('the production worker never persists the online current-user profile or fi
         .getByRole('main', { name: 'Transações' })
         .getByText('Você está offline', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(0);
     await expect(page.getByText('person@example.test')).toBeVisible();
     expect(profileReads).toBe(2);
@@ -1036,7 +1036,7 @@ test('offline logout preserves the session; actual SDK failure follows cleared l
       syntheticSession(),
     );
     await page.reload();
-    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+    await page.getByRole('button', { name: 'Configurações', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Test Person' })).toBeVisible();
     await setOffline(context, true);
     await page.getByRole('button', { name: 'Sair', exact: true }).click();

@@ -14,6 +14,13 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { checked } from './data';
 import {
@@ -276,28 +283,26 @@ export function Categories({
           })}
         </div>
       )}
-      <Dialog
+      <Sheet
         open={editing !== null}
         onOpenChange={(open) => {
           if (!open) setEditing(null);
         }}
       >
-        <DialogContent
-          showCloseButton={false}
-          className="max-h-[85dvh] overflow-y-auto"
+        <SheetContent
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             opener.current?.focus();
           }}
         >
-          <DialogHeader>
-            <DialogTitle>{editing === 'new' ? 'Nova categoria' : 'Editar categoria'}</DialogTitle>
-            <DialogDescription>
+          <SheetHeader>
+            <SheetTitle>{editing === 'new' ? 'Nova categoria' : 'Editar categoria'}</SheetTitle>
+            <SheetDescription>
               {editing === 'new'
                 ? 'Escolha o tipo e dê um nome à categoria.'
                 : 'Altere o nome ou gerencie o arquivamento da categoria.'}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
           {editing && (
             <CategoryForm
               category={editing === 'new' ? undefined : editing}
@@ -313,8 +318,8 @@ export function Categories({
               }}
             />
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
