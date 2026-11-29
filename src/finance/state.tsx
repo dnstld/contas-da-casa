@@ -1,4 +1,5 @@
 import { CircleAlert, ReceiptText, WifiOff } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -20,12 +21,28 @@ export function FinanceState({
   description: string;
   action?: { label: string; run: () => void };
 }) {
-  const Icon = { empty: ReceiptText, error: CircleAlert, offline: WifiOff }[kind];
+  if (kind !== 'empty') {
+    const Icon = kind === 'offline' ? WifiOff : CircleAlert;
+    return (
+      <Alert role="status" variant={kind === 'error' ? 'destructive' : 'default'}>
+        <Icon aria-hidden="true" />
+        <AlertTitle className="line-clamp-none">{title}</AlertTitle>
+        <AlertDescription>
+          <p>{description}</p>
+          {action && (
+            <Button variant="outline" onClick={action.run}>
+              {action.label}
+            </Button>
+          )}
+        </AlertDescription>
+      </Alert>
+    );
+  }
   return (
-    <Empty role={kind === 'empty' ? undefined : 'status'} className="min-h-52">
+    <Empty className="min-h-52">
       <EmptyHeader>
         <EmptyMedia variant="icon" className="size-14 rounded-2xl">
-          <Icon aria-hidden="true" className="size-7" />
+          <ReceiptText aria-hidden="true" className="size-7" />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>

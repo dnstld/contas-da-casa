@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { familyMember, owner, thirdMember } from './finance-data';
 import { dateKey } from '../src/finance/model';
+import { syntheticSession } from '../test/session';
 
 test('transaction cards show the beneficiary or creator avatar and fall back to initials', async ({
   page,
@@ -249,13 +250,13 @@ test('creates a category from the income form and edits the saved transaction', 
   await page.getByRole('tab', { name: 'Receita' }).click();
   await page.getByLabel('Valor').pressSequentially('2750');
   await page.getByRole('button', { name: 'Selecionar categoria' }).click();
-  await page.getByRole('textbox', { name: 'Buscar categoria' }).fill('Freelance');
+  await page.getByRole('combobox', { name: 'Buscar categoria' }).fill('Freelance');
   await page.getByRole('button', { name: 'Nova categoria' }).click();
   await expect(page.getByLabel('Nome da categoria')).toHaveValue('Freelance');
   await page.getByRole('button', { name: 'Criar categoria' }).click();
   await expect(page.getByLabel('Valor')).toHaveValue('2750');
   await page.getByRole('button', { name: 'Adicionar descrição' }).click();
-  await page.getByRole('textbox', { name: 'Descrição' }).fill('Consultoria');
+  await page.getByRole('combobox', { name: 'Descrição' }).fill('Consultoria');
   await page.getByRole('button', { name: 'Salvar para reutilizar' }).click();
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   const row = page.getByRole('button', { name: /Freelance Consultoria/ });
@@ -265,6 +266,63 @@ test('creates a category from the income form and edits the saved transaction', 
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(row).toContainText('32,50');
   expect(auth.finance.rows[0]).toMatchObject({ description: 'Consultoria', amount_cents: 3250 });
+});
+
+test('selects a transaction date and uses the searchable pickers from the keyboard', async ({
+  page,
+  auth,
+}) => {
+  const today = new Date();
+  const date = new Date(today);
+  date.setDate(today.getDate() === 1 ? 2 : today.getDate() - 1);
+  const day = dateKey(date);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.addInitScript(
+    (session) => localStorage.setItem('sb-auth-auth-token', JSON.stringify(session)),
+    syntheticSession(),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+  await page
+    .getByRole('dialog', { name: 'Menu principal' })
+    .getByRole('button', { name: 'Nova transação' })
+    .click();
+  const dateButton = page.getByRole('button', { name: /^Data / });
+  await dateButton.click();
+  const calendar = page.getByRole('grid');
+  await expect(calendar).toBeVisible();
+  await expect(calendar.getByRole('button', { name: /^Hoje, / })).toBeFocused();
+  await page.keyboard.press(today.getDate() === 1 ? 'ArrowRight' : 'ArrowLeft');
+  await expect(calendar.locator(`td[data-day="${day}"]`).getByRole('button')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(calendar).toHaveCount(0);
+  await expect(dateButton).toBeFocused();
+  await expect(dateButton).toContainText(
+    new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(date),
+  );
+
+  await page.getByRole('button', { name: 'Selecionar categoria' }).click();
+  const category = page.getByRole('combobox', { name: 'Buscar categoria' });
+  await expect(category).toBeFocused();
+  await category.fill('merca');
+  await expect(page.getByRole('option', { name: 'Mercado' })).toBeVisible();
+  await category.press('ArrowDown');
+  await category.press('Enter');
+  await expect(page.getByRole('button', { name: 'Selecionar categoria, Mercado' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Adicionar descrição' }).click();
+  const description = page.getByRole('combobox', { name: 'Descrição' });
+  await expect(description).toBeFocused();
+  await description.fill('compr');
+  await expect(page.getByRole('option', { name: /Compras/ })).toBeVisible();
+  await description.press('ArrowDown');
+  await description.press('Enter');
+  await expect(page.getByLabel('Valor')).toHaveValue('4200');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(auth.finance.rows.find((row) => row.description === 'Compras')).toMatchObject({
+    occurred_at: day,
+  });
 });
 
 test('keeps totals and controls fixed while transaction rows scroll on phone and desktop', async ({

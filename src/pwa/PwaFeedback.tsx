@@ -1,6 +1,8 @@
 import { useContext, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CircleAlert } from 'lucide-react';
 import { AuthContext } from '@/auth/context';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { isCallbackPath } from '@/lib/callbackRoute';
 import { pwaSnapshot, repairStaticShell, subscribePwa } from './lifecycle';
@@ -31,18 +33,21 @@ export function PwaFeedback({ hideReadiness = false }: { hideReadiness?: boolean
       {state.waiting && <p>{t(($) => $.pwa.waiting)}</p>}
       {state.repaired && <p>{t(($) => $.pwa.repaired)}</p>}
       {state.recovery && !state.repaired && (
-        <>
-          <p role="alert">{t(($) => $.pwa.recovery)}</p>
-          {!blocked && (
-            <Button
-              variant="outline"
-              disabled={state.repairing}
-              onClick={() => void repairStaticShell(blocked)}
-            >
-              {t(($) => $.pwa.repair)}
-            </Button>
-          )}
-        </>
+        <Alert className="text-left">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>
+            <p>{t(($) => $.pwa.recovery)}</p>
+            {!blocked && (
+              <Button
+                variant="outline"
+                disabled={state.repairing}
+                onClick={() => void repairStaticShell(blocked)}
+              >
+                {t(($) => $.pwa.repair)}
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
     </aside>
   );
