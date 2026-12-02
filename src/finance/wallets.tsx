@@ -274,8 +274,8 @@ export function Wallets({
   change: (id?: string) => void;
 }) {
   return (
-    <div className="space-y-8">
-      <div className="flex justify-end">
+    <div className="flex min-h-0 flex-col gap-8">
+      <div className="flex shrink-0 justify-end">
         <WalletEditor
           online={online}
           onSave={async (name, currency, id) => {
@@ -290,45 +290,49 @@ export function Wallets({
           }}
         />
       </div>
-      {wallets.map((wallet) => (
-        <Card key={wallet.id}>
-          <CardContent className="flex items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <h2 className="font-semibold break-words">{wallet.name}</h2>
-              <p className="text-sm text-muted-foreground">{wallet.currency}</p>
-              {wallet.id === activeId && <Badge variant="secondary">Carteira ativa</Badge>}
-            </div>
-            <WalletEditor
-              wallet={wallet}
-              online={online}
-              onSave={async (name) => {
-                checked(
-                  await client
-                    .from('wallets')
-                    .update({ name })
-                    .eq('id', wallet.id)
-                    .select('id')
-                    .single(),
-                );
-                change();
-              }}
-              onDelete={
-                wallet.memberIds.length === 1 && wallet.memberIds[0] === userId
-                  ? async () => {
-                      checked(
-                        await client.rpc('delete_web_personal_wallet', {
-                          p_wallet_id: wallet.id,
-                          p_expected_actor: userId,
-                        }),
-                      );
-                      change();
-                    }
-                  : undefined
-              }
-            />
-          </CardContent>
-        </Card>
-      ))}
+      {wallets.length > 0 && (
+        <div className="finance-scroll space-y-8">
+          {wallets.map((wallet) => (
+            <Card key={wallet.id}>
+              <CardContent className="flex items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="font-semibold break-words">{wallet.name}</h2>
+                  <p className="text-sm text-muted-foreground">{wallet.currency}</p>
+                  {wallet.id === activeId && <Badge variant="secondary">Carteira ativa</Badge>}
+                </div>
+                <WalletEditor
+                  wallet={wallet}
+                  online={online}
+                  onSave={async (name) => {
+                    checked(
+                      await client
+                        .from('wallets')
+                        .update({ name })
+                        .eq('id', wallet.id)
+                        .select('id')
+                        .single(),
+                    );
+                    change();
+                  }}
+                  onDelete={
+                    wallet.memberIds.length === 1 && wallet.memberIds[0] === userId
+                      ? async () => {
+                          checked(
+                            await client.rpc('delete_web_personal_wallet', {
+                              p_wallet_id: wallet.id,
+                              p_expected_actor: userId,
+                            }),
+                          );
+                          change();
+                        }
+                      : undefined
+                  }
+                />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

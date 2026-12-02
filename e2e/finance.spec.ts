@@ -401,6 +401,69 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   ).toBeLessThanOrEqual(480);
 });
 
+test('scrolls category and wallet lists independently of their controls', async ({
+  page,
+  auth,
+}) => {
+  const [category] = auth.finance.categories;
+  const [wallet] = auth.finance.wallets;
+  const [row] = auth.finance.rows;
+  for (let index = 0; index < 20; index++) {
+    auth.finance.categories.push({
+      ...category,
+      id: `category-${index}`,
+      name: `Categoria ${index}`,
+    });
+    auth.finance.wallets.push({ ...wallet, id: `wallet-${index}`, name: `Carteira ${index}` });
+    auth.finance.rows.push({ ...row, id: `row-${index}` });
+  }
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  const menu = page.getByRole('button', { name: 'Abrir menu principal' });
+  await menu.click();
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+
+  const categories = page.getByRole('main', { name: 'Categorias' });
+  await categories.getByRole('button', { name: 'Ver transações de Mercado' }).click();
+  const history = page.getByRole('dialog', { name: 'Mercado' });
+  const close = history.getByRole('button', { name: 'Fechar' });
+  await close.click({ trial: true });
+  const historyControls = [history.getByRole('heading', { name: 'Mercado' }), close];
+  const historyPositions = await Promise.all(
+    historyControls.map((control) => control.boundingBox()),
+  );
+  const historyList = history.locator('.finance-scroll');
+  await historyList.hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => historyList.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  expect(await Promise.all(historyControls.map((control) => control.boundingBox()))).toEqual(
+    historyPositions,
+  );
+  await close.click();
+
+  for (const [view, controlName] of [
+    ['Categorias', 'Nova categoria'],
+    ['Carteiras', 'Nova carteira'],
+  ]) {
+    if (view === 'Carteiras') {
+      await menu.click();
+      await page.getByRole('button', { name: view, exact: true }).click();
+    }
+    const main = page.getByRole('main', { name: view });
+    const control = main.getByRole('button', { name: controlName });
+    const position = await control.boundingBox();
+    expect(position).not.toBeNull();
+    const list = main.locator('.finance-scroll');
+    await list.hover();
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    expect(await control.boundingBox()).toEqual(position);
+    expect(await main.evaluate((node) => node.scrollTop)).toBe(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
 test('renames, archives and restores a category from its own card', async ({ page, auth }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();

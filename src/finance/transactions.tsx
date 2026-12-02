@@ -95,7 +95,7 @@ export function TransactionList({
   }
   const byMember = new Map(members.map((member) => [member.user_id, member]));
   return (
-    <div>
+    <div className="finance-scroll">
       {[...days].map(([date, { transactions, expenses }]) => (
         <section key={date} aria-label={dayLabel(date)} className="space-y-1 py-3">
           <h2 className="flex flex-wrap items-baseline gap-x-3 text-sm font-bold text-muted-foreground">

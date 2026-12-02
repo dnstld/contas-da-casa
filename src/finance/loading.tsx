@@ -5,7 +5,7 @@ import type { View } from './model';
 export function FinanceLoading({ message, view }: { message: string; view: View }) {
   if (view === 'transactions') {
     return (
-      <LoadingStatus message={message} className="space-y-1 py-3">
+      <LoadingStatus message={message} className="finance-scroll space-y-1 pt-3">
         <Skeleton className="h-5 w-20" />
         <div className="space-y-2">
           {[0, 1, 2].map((row) => (
@@ -29,7 +29,7 @@ export function FinanceLoading({ message, view }: { message: string; view: View 
   return (
     <LoadingStatus
       message={message}
-      className={isCategories ? 'grid grid-cols-2 gap-3' : 'space-y-4'}
+      className={`finance-scroll ${isCategories ? 'grid grid-cols-2 gap-3' : 'space-y-4'}`}
     >
       {[0, 1].map((card) => (
         <Card key={card} className={isCategories ? 'min-w-0 py-4' : undefined}>

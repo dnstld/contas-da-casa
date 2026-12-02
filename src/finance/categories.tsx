@@ -191,8 +191,8 @@ export function Categories({
     setEditing(category);
   }
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex min-h-0 flex-col gap-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <KindTabs value={kind} onChange={setKind} />
         <Button variant="outline" disabled={!online} onClick={() => open('new')}>
           <Plus /> Nova categoria
@@ -202,6 +202,7 @@ export function Categories({
         <Button
           variant="ghost"
           size="sm"
+          className="shrink-0 self-start"
           aria-pressed={showArchived}
           onClick={() => setShowArchived((value) => !value)}
         >
@@ -214,7 +215,7 @@ export function Categories({
           description="Crie uma categoria para organizar suas transações."
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="finance-scroll grid grid-cols-2 gap-3">
           {ordered.map((category) => {
             const total = activity.get(category.id);
             const count = total?.count ?? 0;
@@ -251,9 +252,9 @@ export function Categories({
                       </DialogTrigger>
                       <DialogContent
                         showCloseButton={false}
-                        className="max-h-[85dvh] overflow-y-auto"
+                        className="flex max-h-[85dvh] flex-col"
                       >
-                        <DialogHeader>
+                        <DialogHeader className="shrink-0">
                           <DialogTitle>{category.name}</DialogTitle>
                           <DialogDescription>{periodLabel(period)}</DialogDescription>
                         </DialogHeader>
@@ -272,7 +273,9 @@ export function Categories({
                           />
                         )}
                         <DialogClose asChild>
-                          <Button variant="outline">Fechar</Button>
+                          <Button variant="outline" className="shrink-0">
+                            Fechar
+                          </Button>
                         </DialogClose>
                       </DialogContent>
                     </Dialog>

@@ -172,7 +172,7 @@ export function FinanceWorkspace({
   }
 
   return (
-    <div className="finance-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
+    <div className="finance-shell flex h-dvh min-h-0 flex-col overflow-clip bg-background">
       <FinanceNavbar view={view} onNavigate={navigate} onAdd={() => edit()} canAdd={!!ready} />
       <FinanceFilters
         view={view}
@@ -198,57 +198,55 @@ export function FinanceWorkspace({
           />
         )}
         {view === 'transactions' && (loadingWallets || loadingRecords) && <TotalsSkeleton />}
-        <div className="finance-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {view === 'settings' ? (
-            account
-          ) : view === 'wallets' ? (
-            <>
-              {unavailable && (!online || list.error || !list.data) && unavailable}
-              <Wallets
-                wallets={online ? wallets : []}
-                activeId={activeId}
-                userId={userId}
-                client={client}
-                online={online && !!list.data}
-                change={updateWallets}
-              />
-            </>
-          ) : (
-            (unavailable ??
-            (ready &&
-              (view === 'transactions' ? (
-                transactions.data!.length > 0 ? (
-                  <TransactionList
-                    rows={transactions.data!}
-                    categories={details.data!.categories}
-                    currency={active.currency}
-                    members={members!}
-                    showMembers={active.memberIds.length > 1}
-                    showDayTotals
-                    onEdit={edit}
-                  />
-                ) : (
-                  <FinanceState
-                    title="Nenhuma transação no período"
-                    description="Registre uma transação ou escolha outro período."
-                    action={{ label: 'Nova transação', run: () => edit() }}
-                  />
-                )
-              ) : (
-                <Categories
-                  key={active.id}
-                  categories={details.data!.categories}
-                  wallet={active}
-                  client={client}
-                  online={online}
+        {view === 'settings' ? (
+          account
+        ) : view === 'wallets' ? (
+          <>
+            {unavailable && (!online || list.error || !list.data) && unavailable}
+            <Wallets
+              wallets={online ? wallets : []}
+              activeId={activeId}
+              userId={userId}
+              client={client}
+              online={online && !!list.data}
+              change={updateWallets}
+            />
+          </>
+        ) : (
+          (unavailable ??
+          (ready &&
+            (view === 'transactions' ? (
+              transactions.data!.length > 0 ? (
+                <TransactionList
                   rows={transactions.data!}
+                  categories={details.data!.categories}
+                  currency={active.currency}
                   members={members!}
-                  period={period}
-                  onChange={refreshAll}
+                  showMembers={active.memberIds.length > 1}
+                  showDayTotals
+                  onEdit={edit}
                 />
-              ))))
-          )}
-        </div>
+              ) : (
+                <FinanceState
+                  title="Nenhuma transação no período"
+                  description="Registre uma transação ou escolha outro período."
+                  action={{ label: 'Nova transação', run: () => edit() }}
+                />
+              )
+            ) : (
+              <Categories
+                key={active.id}
+                categories={details.data!.categories}
+                wallet={active}
+                client={client}
+                online={online}
+                rows={transactions.data!}
+                members={members!}
+                period={period}
+                onChange={refreshAll}
+              />
+            ))))
+        )}
       </main>
       {visibleDraft && (
         <TransactionForm
