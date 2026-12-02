@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Form, SelectField, TextField } from '@/components/ui/form';
 import {
   Sheet,
   SheetContent,
@@ -11,8 +10,9 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CurrencyInput } from './currency-input';
+import { CurrencyField } from './currency-input';
 import { checked, saveCategoryItem } from './data';
+import { DateField } from './date-field';
 import {
   dateKey,
   itemNameLimit,
@@ -31,6 +31,10 @@ const recurrenceLabels: Record<ItemRecurrence, string> = {
   monthly: 'Todo mês',
   yearly: 'Todo ano',
 };
+const recurrenceOptions = itemRecurrences.map((value) => ({
+  value,
+  label: recurrenceLabels[value],
+}));
 const shortDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 
 function ItemEditor({
@@ -75,56 +79,40 @@ function ItemEditor({
     });
   }
   return (
-    <form className="space-y-4" onSubmit={submit}>
-      <Field>
-        <FieldLabel htmlFor="item-name">Nome do item</FieldLabel>
-        <Input
-          id="item-name"
-          value={name}
-          maxLength={itemNameLimit}
-          required
-          disabled={!canEdit || busy}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="item-amount">Valor padrão</FieldLabel>
-        <CurrencyInput
-          id="item-amount"
-          currency={wallet.currency}
-          value={amount}
-          disabled={!canEdit || busy}
-          onChange={setAmount}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="item-recurrence">Repetição</FieldLabel>
-        <select
-          id="item-recurrence"
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-          value={recurrence}
-          disabled={!canEdit || busy}
-          onChange={(event) => setRecurrence(event.target.value as ItemRecurrence)}
-        >
-          {itemRecurrences.map((value) => (
-            <option key={value} value={value}>
-              {recurrenceLabels[value]}
-            </option>
-          ))}
-        </select>
-      </Field>
+    <Form onSubmit={submit}>
+      <TextField
+        id="item-name"
+        label="Nome do item"
+        value={name}
+        maxLength={itemNameLimit}
+        required
+        disabled={!canEdit || busy}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <CurrencyField
+        id="item-amount"
+        label="Valor padrão"
+        currency={wallet.currency}
+        value={amount}
+        disabled={!canEdit || busy}
+        onChange={setAmount}
+      />
+      <SelectField
+        id="item-recurrence"
+        label="Repetição"
+        value={recurrence}
+        options={recurrenceOptions}
+        disabled={!canEdit || busy}
+        onChange={setRecurrence}
+      />
       {recurrence !== 'none' && (
-        <Field>
-          <FieldLabel htmlFor="item-next-due">Próxima data</FieldLabel>
-          <Input
-            id="item-next-due"
-            type="date"
-            value={nextDue}
-            required
-            disabled={!canEdit || busy}
-            onChange={(event) => setNextDue(event.target.value)}
-          />
-        </Field>
+        <DateField
+          id="item-next-due"
+          label="Próxima data"
+          value={nextDue}
+          disabled={!canEdit || busy}
+          onChange={setNextDue}
+        />
       )}
       {confirmDelete ? (
         <div className="space-y-2">
@@ -170,7 +158,7 @@ function ItemEditor({
           )}
         </div>
       )}
-    </form>
+    </Form>
   );
 }
 
@@ -323,7 +311,7 @@ export function CategoryItems({
         ) : (
           <>
             <Tabs value={segment} onValueChange={setSegment}>
-              <TabsList aria-label="Status dos itens" className="grid w-full grid-cols-2">
+              <TabsList aria-label="Status dos itens" fullWidth>
                 <TabsTrigger value="active">Ativos</TabsTrigger>
                 <TabsTrigger value="archived">Arquivados</TabsTrigger>
               </TabsList>

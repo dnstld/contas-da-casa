@@ -40,14 +40,19 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = "default",
+  fullWidth = false,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
-  VariantProps<typeof tabsListVariants>) {
+  VariantProps<typeof tabsListVariants> & { fullWidth?: boolean }) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      className={cn(
+        tabsListVariants({ variant }),
+        fullWidth && "grid w-full grid-flow-col auto-cols-fr",
+        className
+      )}
       {...props}
     />
   )

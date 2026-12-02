@@ -14,15 +14,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Form, SelectField, TextField } from '@/components/ui/form';
 import {
   Sheet,
   SheetContent,
@@ -41,6 +33,7 @@ type WalletEditorProps = {
   onSave: (name: string, currency: Currency, id: string) => Promise<void>;
   onDelete?: () => Promise<void>;
 };
+const currencyOptions = currencies.map((value) => ({ value, label: value }));
 
 function WalletEditor({ wallet, online, onSave, onDelete }: WalletEditorProps) {
   const [open, setOpen] = useState(false);
@@ -142,50 +135,27 @@ function WalletForm({
   }
 
   return (
-    <form
-      className="space-y-4"
-      onSubmit={save}
-      aria-label={wallet ? `Gerenciar ${wallet.name}` : 'Criar carteira'}
-    >
-      <Field>
-        <FieldLabel>
-          Nome da carteira
-          <Input
-            required
-            maxLength={60}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            disabled={!online || busy}
-          />
-        </FieldLabel>
-      </Field>
+    <Form onSubmit={save} aria-label={wallet ? `Gerenciar ${wallet.name}` : 'Criar carteira'}>
+      <TextField
+        id="wallet-name"
+        label="Nome da carteira"
+        required
+        maxLength={60}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        disabled={!online || busy}
+      />
       {wallet ? (
-        <Field>
-          <FieldLabel>
-            Moeda
-            <Input value={currency} readOnly />
-          </FieldLabel>
-        </Field>
+        <TextField id="wallet-currency" label="Moeda" value={currency} readOnly />
       ) : (
-        <Field>
-          <FieldLabel htmlFor="new-wallet-currency">Moeda</FieldLabel>
-          <Select
-            value={currency}
-            onValueChange={(value) => setCurrency(value as Currency)}
-            disabled={!online || busy}
-          >
-            <SelectTrigger id="new-wallet-currency" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {currencies.map((value) => (
-                <SelectItem value={value} key={value}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <SelectField
+          id="wallet-currency"
+          label="Moeda"
+          value={currency}
+          options={currencyOptions}
+          onChange={setCurrency}
+          disabled={!online || busy}
+        />
       )}
       {error && !confirm && (
         <FinanceState
@@ -254,7 +224,7 @@ function WalletForm({
           {wallet ? 'Salvar' : 'Criar carteira'}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 

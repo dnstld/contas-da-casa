@@ -12,8 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Form, TextField } from '@/components/ui/form';
 import {
   Sheet,
   SheetContent,
@@ -52,10 +51,7 @@ export function KindTabs({
 }) {
   return (
     <Tabs value={value} onValueChange={(value) => onChange(value as Kind)}>
-      <TabsList
-        aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'}
-        className={fullWidth ? 'grid w-full grid-cols-2' : undefined}
-      >
+      <TabsList aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'} fullWidth={fullWidth}>
         <TabsTrigger value="expense">{noun ? 'Despesa' : 'Gastos'}</TabsTrigger>
         <TabsTrigger value="income">{noun ? 'Receita' : 'Entradas'}</TabsTrigger>
       </TabsList>
@@ -124,20 +120,18 @@ export function CategoryForm({
     void save();
   }
   return (
-    <form className="space-y-4" onSubmit={submit}>
+    <Form onSubmit={submit}>
       {!category && !fixedType && <KindTabs value={kind} onChange={setKind} noun fullWidth />}
-      <Field>
-        <FieldLabel htmlFor="category-name">Nome da categoria</FieldLabel>
-        <Input
-          id="category-name"
-          autoFocus
-          maxLength={40}
-          required
-          value={name}
-          disabled={busy}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </Field>
+      <TextField
+        id="category-name"
+        label="Nome da categoria"
+        autoFocus
+        maxLength={40}
+        required
+        value={name}
+        disabled={busy}
+        onChange={(event) => setName(event.target.value)}
+      />
       {error && <FinanceState kind="error" title="Categoria não salva" description={error} />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {category && (
@@ -158,7 +152,7 @@ export function CategoryForm({
           {category ? 'Salvar' : 'Criar categoria'}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 

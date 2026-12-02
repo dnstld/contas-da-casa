@@ -1,12 +1,8 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale/pt-BR';
-import { CalendarDays, Check, ChevronRight, Plus, RotateCcw, Save, WifiOff } from 'lucide-react';
-import { cn } from 'cn';
+import { Check, ChevronRight, Plus, RotateCcw, Save, WifiOff } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import {
   Command,
   CommandEmpty,
@@ -15,9 +11,8 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { inputClassName } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Field, FieldTitle } from '@/components/ui/field';
+import { FieldButton, Form, FormField } from '@/components/ui/form';
 import {
   Sheet,
   SheetContent,
@@ -26,7 +21,8 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { CategoryForm, KindTabs } from './categories';
-import { CurrencyInput } from './currency-input';
+import { CurrencyField } from './currency-input';
+import { DateField } from './date-field';
 import { checked, readDuplicates, saveCategoryItem } from './data';
 import {
   dateKey,
@@ -48,71 +44,7 @@ const starters = {
   expense: ['Mercado', 'Alimentação', 'Transporte', 'Moradia', 'Saúde'],
   income: ['Salário', 'Reembolso', 'Freelance', 'Investimentos'],
 };
-const transactionDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
-const calendarDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' });
 const itemQuickPickLimit = 5;
-
-function TransactionDateField({ day, onChange }: { day: string; onChange: (day: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const selected = new Date(`${day}T12:00:00`);
-  return (
-    <Field>
-      <FieldLabel id="transaction-date-label" htmlFor="transaction-date">
-        Data
-      </FieldLabel>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            id="transaction-date"
-            className={cn(inputClassName, 'flex h-12 items-center gap-1.5 tabular-nums')}
-            aria-labelledby="transaction-date-label transaction-date-value"
-          >
-            <CalendarDays aria-hidden="true" className="size-4 shrink-0" />
-            <span id="transaction-date-value">{transactionDateFormat.format(selected)}</span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          aria-labelledby="transaction-date-label"
-          className="w-auto max-w-[calc(100vw-1rem)] p-0"
-          onOpenAutoFocus={(event) => {
-            const selectedDay = (
-              event.currentTarget as HTMLElement
-            ).querySelector<HTMLButtonElement>('[data-selected-single="true"]');
-            if (selectedDay) {
-              event.preventDefault();
-              selectedDay.focus();
-            }
-          }}
-        >
-          <Calendar
-            mode="single"
-            required
-            locale={ptBR}
-            labels={{
-              labelNav: () => 'Navegação do calendário',
-              labelPrevious: () => 'Mês anterior',
-              labelNext: () => 'Próximo mês',
-              labelDayButton: (date, modifiers) => {
-                const label = calendarDateFormat.format(date);
-                return `${modifiers.today ? 'Hoje, ' : ''}${label}${modifiers.selected ? ', selecionado' : ''}`;
-              },
-            }}
-            selected={selected}
-            defaultMonth={selected}
-            showOutsideDays={false}
-            className="p-2 [--cell-size:clamp(2rem,9vw,2.75rem)]"
-            onSelect={(value) => {
-              onChange(format(value, 'yyyy-MM-dd'));
-              setOpen(false);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-    </Field>
-  );
-}
 
 function filterName(name: string) {
   return name
@@ -440,7 +372,7 @@ export function TransactionForm({
           />
         )}
         {step === 'form' && (
-          <form className="space-y-5" onSubmit={submit}>
+          <Form onSubmit={submit}>
             <KindTabs
               value={kind}
               noun
@@ -452,34 +384,27 @@ export function TransactionForm({
               }}
             />
             <div className="grid grid-cols-2 gap-3">
-              <TransactionDateField day={day} onChange={setDay} />
-              <Field>
-                <FieldLabel htmlFor="transaction-amount">Valor</FieldLabel>
-                <CurrencyInput
-                  id="transaction-amount"
-                  currency={wallet.currency}
-                  value={amount}
-                  onChange={setAmount}
-                />
-              </Field>
+              <DateField id="transaction-date" label="Data" value={day} onChange={setDay} />
+              <CurrencyField
+                id="transaction-amount"
+                label="Valor"
+                currency={wallet.currency}
+                value={amount}
+                onChange={setAmount}
+              />
             </div>
-            <Field>
-              <FieldLabel htmlFor="transaction-category">
-                {kind === 'income' ? 'Entradas' : 'Gastos'}
-              </FieldLabel>
-              <Button
-                type="button"
+            <FormField id="transaction-category" label={kind === 'income' ? 'Entradas' : 'Gastos'}>
+              <FieldButton
                 id="transaction-category"
                 aria-label={
                   category ? `Selecionar categoria, ${category.name}` : 'Selecionar categoria'
                 }
-                variant="outline"
                 className="justify-between"
                 onClick={() => move('category')}
               >
                 <span className="truncate">{category?.name || 'Selecionar categoria'}</span>
-                <ChevronRight />
-              </Button>
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+              </FieldButton>
               <div className="flex flex-wrap gap-2">
                 {matchingCategories.slice(0, 5).map((value) => (
                   <Button
@@ -507,10 +432,10 @@ export function TransactionForm({
                     </Button>
                   ))}
               </div>
-            </Field>
+            </FormField>
             {(members.length > 1 || unavailableBeneficiary || departedHistoricalBeneficiary) && (
               <Field>
-                <span className="text-sm font-medium">Em nome de</span>
+                <FieldTitle id="transaction-beneficiary-label">Em nome de</FieldTitle>
                 {unavailableBeneficiary && (
                   <p role="alert">
                     O beneficiário selecionado saiu da carteira. Selecione um participante atual.
@@ -522,7 +447,11 @@ export function TransactionForm({
                     atual ou remova a atribuição.
                   </p>
                 )}
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Em nome de">
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-labelledby="transaction-beneficiary-label"
+                >
                   {current && (departedHistoricalBeneficiary || unavailableBeneficiary) && (
                     <Button
                       type="button"
@@ -554,20 +483,17 @@ export function TransactionForm({
                 </div>
               </Field>
             )}
-            <Field>
-              <FieldLabel htmlFor="transaction-description">Para quê?</FieldLabel>
-              <Button
-                type="button"
+            <FormField id="transaction-description" label="Para quê?">
+              <FieldButton
                 id="transaction-description"
                 aria-label={description ? `Para quê? ${description}` : 'Adicionar descrição'}
-                variant="outline"
                 className="justify-between"
                 disabled={!categoryId}
                 onClick={() => move('item')}
               >
                 <span className="truncate">{description || 'Dê um nome'}</span>
-                <ChevronRight />
-              </Button>
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+              </FieldButton>
               {!!matchingItems.length && (
                 <div className="flex flex-wrap gap-2">
                   {matchingItems.slice(0, itemQuickPickLimit).map((value) => (
@@ -584,7 +510,7 @@ export function TransactionForm({
                   ))}
                 </div>
               )}
-            </Field>
+            </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={close} disabled={busy}>
                 Cancelar
@@ -593,7 +519,7 @@ export function TransactionForm({
                 {busy ? 'Salvando…' : 'Salvar'}
               </Button>
             </div>
-          </form>
+          </Form>
         )}
         {step === 'category' && (
           <div className="space-y-3">

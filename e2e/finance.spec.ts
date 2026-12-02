@@ -403,6 +403,10 @@ test('manages a category suggestion and restores it from the transaction picker'
   page,
   auth,
 }) => {
+  const today = new Date();
+  const nextDue = new Date(today);
+  nextDue.setDate(today.getDate() === 1 ? 2 : today.getDate() - 1);
+  const nextDueKey = dateKey(nextDue);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
@@ -411,10 +415,20 @@ test('manages a category suggestion and restores it from the transaction picker'
   await page.getByRole('button', { name: 'Gerenciar itens de Mercado' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('button', { name: 'Adicionar item' }).click();
-  await sheet.getByLabel('Nome do item').fill('Feira');
-  await sheet.getByLabel('Valor padrão').fill('3500');
-  await sheet.getByLabel('Repetição').selectOption('weekly');
-  await sheet.getByLabel('Próxima data').fill('2026-12-10');
+  const name = sheet.getByLabel('Nome do item');
+  const amount = sheet.getByLabel('Valor padrão');
+  const recurrence = sheet.getByRole('combobox', { name: 'Repetição' });
+  const date = sheet.getByRole('button', { name: /^Próxima data / });
+  await name.fill('Feira');
+  await amount.fill('3500');
+  await recurrence.click();
+  await page.getByRole('option', { name: 'Toda semana' }).click();
+  for (const field of [name, amount, recurrence, date]) {
+    await expect(field).toHaveCSS('height', '48px');
+  }
+  await date.click();
+  await page.getByRole('grid').locator(`td[data-day="${nextDueKey}"]`).getByRole('button').click();
+  await expect(date).toBeFocused();
   await sheet.getByRole('button', { name: 'Salvar item' }).click();
   await sheet.getByRole('button', { name: /^Feira / }).click();
   await sheet.getByLabel('Nome do item').fill('Feira semanal');
@@ -438,7 +452,7 @@ test('manages a category suggestion and restores it from the transaction picker'
   await expect(sheet.getByLabel('Valor')).toHaveValue('3500');
   expect(auth.finance.items.find((item) => item.name === 'Feira semanal')).toMatchObject({
     recurrence: 'weekly',
-    next_due_on: '2026-12-10',
+    next_due_on: nextDueKey,
     archived_at: null,
   });
   await sheet.getByRole('button', { name: 'Cancelar' }).click();
