@@ -142,7 +142,7 @@ export function AuthScreen() {
                 )}
               </CardContent>
             </Card>
-            <PwaFeedback />
+            <PwaFeedback hideUnavailable />
           </div>
         }
       />

@@ -23,7 +23,7 @@ vi.mock('./lifecycle', () => ({
   subscribePwa: () => () => {},
   repairStaticShell: mock.repair,
 }));
-async function mount(overrides: Partial<AuthContextValue> = {}) {
+async function mount(overrides: Partial<AuthContextValue> = {}, hideUnavailable = false) {
   const auth = authMock();
   const value: AuthContextValue = {
     client: auth.client,
@@ -41,7 +41,7 @@ async function mount(overrides: Partial<AuthContextValue> = {}) {
   const view = render(
     <I18nextProvider i18n={i18n}>
       <AuthContext value={value}>
-        <PwaFeedback />
+        <PwaFeedback hideUnavailable={hideUnavailable} />
       </AuthContext>
     </I18nextProvider>,
   );
@@ -64,6 +64,17 @@ describe('localized static preparation and recovery feedback', () => {
     } finally {
       mock.state.waiting = false;
       mock.state.repaired = false;
+    }
+  });
+
+  it('can omit unavailable readiness while still offering recovery', async () => {
+    mock.state.readiness = 'unavailable';
+    try {
+      await mount({}, true);
+      expect(screen.queryByTestId('offline-readiness')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Abrir recuperação' })).toBeVisible();
+    } finally {
+      mock.state.readiness = 'prepared';
     }
   });
 
