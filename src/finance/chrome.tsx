@@ -1,6 +1,6 @@
 import { ContasMark } from '@/components/ContasMark';
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Menu, Plus, Settings, Shapes, Wallet as WalletIcon, X } from 'lucide-react';
+import { CalendarDays, Menu, Plus, Shapes, UserRound, Wallet as WalletIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -133,7 +133,7 @@ export function FinanceFilters({
   onPeriod: (period: Period) => void;
   firstYear: number;
 }) {
-  if (view === 'settings' || (!active && view === 'wallets')) return null;
+  if (view === 'account' || (!active && view === 'wallets')) return null;
   return (
     <div className="finance-column grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 pt-3">
       {active && (
@@ -160,7 +160,7 @@ export function FinanceFilters({
 const links = [
   { id: 'categories', Icon: Shapes },
   { id: 'wallets', Icon: WalletIcon },
-  { id: 'settings', Icon: Settings },
+  { id: 'account', Icon: UserRound },
 ] as const;
 
 function AddTransactionButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {

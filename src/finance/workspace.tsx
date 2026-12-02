@@ -211,7 +211,7 @@ export function FinanceWorkspace({
           />
         )}
         {view === 'transactions' && (loadingWallets || loadingRecords) && <TotalsSkeleton />}
-        {view === 'settings' ? (
+        {view === 'account' ? (
           account
         ) : view === 'wallets' ? (
           <>

@@ -1,8 +1,9 @@
 import { Shell } from '@/components/Shell';
+import { viewLabels } from '@/finance/model';
 import { FinanceWorkspace } from '@/finance/workspace';
 import { PwaFeedback } from '@/pwa/PwaFeedback';
 import { useTranslation } from 'react-i18next';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, LogOut } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -56,93 +57,96 @@ export function AuthScreen() {
         connected={status === 'ready' && pending !== 'signOut'}
         accountIsCurrent={() => isCurrentAuthGeneration(client, generation)}
         account={
-          <div className="space-y-5 pt-2 text-center">
-            <Card>
-              <CardContent className="space-y-5">
-                <section
-                  className="flex w-full flex-col items-center gap-5"
-                  aria-label={t(($) => $.profile.card)}
-                >
-                  {profile && (
-                    <Avatar size="lg">
-                      <AvatarImage
-                        src={profile.avatarUrl ?? undefined}
-                        alt={t(($) => $.profile.avatar, { name })}
-                        referrerPolicy="no-referrer"
-                      />
-                      <AvatarFallback role="img" aria-label={t(($) => $.profile.avatarFallback)}>
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                  {profile && (
-                    <h1 className="w-full break-words text-2xl font-semibold tracking-tight">
-                      {name}
-                    </h1>
-                  )}
-                  {currentProfile.status === 'loading' && !profile && (
-                    <LoadingStatus
-                      message={t(($) => $.profile.loading)}
-                      className="grid w-full justify-items-center gap-5"
-                    >
-                      <Skeleton className="size-10 rounded-full" />
-                      <Skeleton className="h-8 w-40 max-w-full" />
-                    </LoadingStatus>
-                  )}
-                  {currentProfile.status === 'missing' && (
-                    <p role="status">{t(($) => $.profile.missing)}</p>
-                  )}
-                  {(currentProfile.status === 'error' || currentProfile.status === 'offline') && (
-                    <Alert
-                      variant={currentProfile.status === 'error' ? 'destructive' : 'default'}
-                      className="text-left"
-                    >
-                      <CircleAlert aria-hidden="true" />
-                      <AlertDescription>
-                        <p>
-                          {t(($) =>
-                            currentProfile.status === 'offline'
-                              ? $.profile.offline
-                              : $.profile.error,
-                          )}
+          <div className="finance-scroll">
+            <div className="mx-auto max-w-[26rem] space-y-3.5 pt-3">
+              <h1 className="text-2xl font-bold">{viewLabels.account}</h1>
+              <Card className="gap-0 py-0">
+                <CardContent className="space-y-3 px-5 py-5">
+                  <section className="space-y-3" aria-label={t(($) => $.profile.card)}>
+                    <div className="flex items-center gap-3.5">
+                      {profile && (
+                        <Avatar className="size-12">
+                          <AvatarImage
+                            src={profile.avatarUrl ?? undefined}
+                            alt={t(($) => $.profile.avatar, { name })}
+                            referrerPolicy="no-referrer"
+                          />
+                          <AvatarFallback
+                            role="img"
+                            aria-label={t(($) => $.profile.avatarFallback)}
+                          >
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                      )}
+                      {currentProfile.status === 'loading' && !profile && (
+                        <Skeleton className="size-12 shrink-0 rounded-full" />
+                      )}
+                      <div className="min-w-0 space-y-0.5 wrap-anywhere">
+                        {profile && <h2 className="font-bold">{name}</h2>}
+                        {currentProfile.status === 'loading' && !profile && (
+                          <LoadingStatus message={t(($) => $.profile.loading)}>
+                            <Skeleton className="h-5 w-32 max-w-full" />
+                          </LoadingStatus>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                          {user.email || t(($) => $.auth.unknownEmail)}
                         </p>
-                        <Button
-                          variant="outline"
-                          className="h-auto min-h-9 whitespace-normal"
-                          onClick={retryProfile}
-                        >
-                          {t(($) => $.profile.retry)}
-                        </Button>
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                  {currentProfile.status === 'stale' && (
-                    <p role="status">{t(($) => $.profile.stale)}</p>
-                  )}
-                </section>
-                <div className="w-full space-y-2 break-words">
-                  <p className="text-sm text-muted-foreground">
-                    {user.email || t(($) => $.auth.unknownEmail)}
-                  </p>
-                </div>
-                <Button
-                  className="w-full"
-                  variant="outline"
-                  disabled={!!pending}
-                  aria-busy={pending === 'signOut'}
-                  onClick={() => void signOut()}
-                >
-                  {pending === 'signOut' ? t(($) => $.auth.signingOut) : t(($) => $.auth.signOut)}
-                </Button>
-                <Feedback message={message} />
-                {message === 'offlineSignOut' && (
-                  <Button variant="outline" onClick={() => void signOut(true)}>
-                    {t(($) => $.common.connectionRetry)}
+                      </div>
+                    </div>
+                    {currentProfile.status === 'missing' && (
+                      <p role="status">{t(($) => $.profile.missing)}</p>
+                    )}
+                    {(currentProfile.status === 'error' || currentProfile.status === 'offline') && (
+                      <Alert
+                        variant={currentProfile.status === 'error' ? 'destructive' : 'default'}
+                        className="text-left"
+                      >
+                        <CircleAlert aria-hidden="true" />
+                        <AlertDescription>
+                          <p>
+                            {t(($) =>
+                              currentProfile.status === 'offline'
+                                ? $.profile.offline
+                                : $.profile.error,
+                            )}
+                          </p>
+                          <Button
+                            variant="outline"
+                            className="h-auto min-h-9 whitespace-normal"
+                            onClick={retryProfile}
+                          >
+                            {t(($) => $.profile.retry)}
+                          </Button>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {currentProfile.status === 'stale' && (
+                      <p role="status">{t(($) => $.profile.stale)}</p>
+                    )}
+                  </section>
+                </CardContent>
+                <CardContent className="space-y-3 border-t px-5 py-3">
+                  <Button
+                    className="min-h-11 rounded-lg border-input bg-transparent"
+                    variant="outline"
+                    disabled={!!pending}
+                    aria-busy={pending === 'signOut'}
+                    onClick={() => void signOut()}
+                  >
+                    <LogOut aria-hidden="true" />
+                    {pending === 'signOut' ? t(($) => $.auth.signingOut) : t(($) => $.auth.signOut)}
                   </Button>
-                )}
-              </CardContent>
-            </Card>
-            <PwaFeedback hideUnavailable />
+                  <Feedback message={message} />
+                  {message === 'offlineSignOut' && (
+                    <Button variant="outline" onClick={() => void signOut(true)}>
+                      {t(($) => $.common.connectionRetry)}
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+              <PwaFeedback hideUnavailable />
+            </div>
           </div>
         }
       />

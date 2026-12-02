@@ -532,7 +532,7 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   await menu.click();
   const menuSheet = page.getByRole('dialog', { name: 'Menu principal' });
   await expect(menuSheet).toHaveCSS('bottom', '0px');
-  const menuLabels = ['Categorias', 'Carteiras', 'Configurações'];
+  const menuLabels = ['Categorias', 'Carteiras', 'Conta'];
   await expect(menuSheet.getByRole('navigation').getByRole('button')).toHaveText(menuLabels);
   await menuSheet.getByRole('button', { name: 'Nova transação' }).click();
   await expect(page.getByRole('dialog', { name: 'Nova transação' })).toBeVisible();
@@ -779,7 +779,7 @@ test('sign-out in a second tab cancels a save waiting for its duplicate lookup',
   try {
     const second = await context.newPage();
     await second.goto('/');
-    await second.getByRole('button', { name: 'Configurações' }).click();
+    await second.getByRole('button', { name: 'Conta', exact: true }).click();
     await second.getByRole('button', { name: 'Sair', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible();
   } finally {

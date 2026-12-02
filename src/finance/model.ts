@@ -9,7 +9,7 @@ export const viewLabels = {
   transactions: 'Transações',
   categories: 'Categorias',
   wallets: 'Carteiras',
-  settings: 'Configurações',
+  account: 'Conta',
 };
 export type View = keyof typeof viewLabels;
 

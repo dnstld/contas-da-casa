@@ -98,7 +98,7 @@ describe('authentication screen', () => {
     await setup(mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível sair');
-    expect(screen.getByRole('heading')).toHaveTextContent('Test Person');
+    expect(screen.getByRole('heading', { name: 'Test Person', level: 2 })).toBeVisible();
     expect(screen.getByRole('button')).toBeEnabled();
   });
 
@@ -177,7 +177,7 @@ describe('authentication screen', () => {
     );
     expect(screen.getByText('person@example.test')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Sair' })).toBeEnabled();
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     await act(async () =>
       profile.resolve({
         data: {
@@ -201,7 +201,7 @@ describe('authentication screen', () => {
       await screen.findByText('Seu perfil no banco de dados não está disponível.'),
     ).toBeVisible();
     expect(screen.getByText('person@example.test')).toBeVisible();
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
@@ -256,7 +256,9 @@ describe('authentication screen', () => {
       error: null,
     });
     act(() => mock.emit('SIGNED_IN', session));
-    expect(await screen.findByRole('heading')).toHaveTextContent('Nome indisponível');
+    expect(
+      await screen.findByRole('heading', { name: 'Nome indisponível', level: 2 }),
+    ).toBeVisible();
     expect(screen.getByText('E-mail indisponível')).toBeVisible();
   });
 });
