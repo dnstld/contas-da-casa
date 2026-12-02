@@ -3,7 +3,7 @@ import { familyMember, owner, thirdMember } from './finance-data';
 import { dateKey } from '../src/finance/model';
 import { syntheticSession } from '../test/session';
 
-test('transaction cards show the beneficiary or creator avatar and fall back to initials', async ({
+test('transaction rows show the beneficiary or creator avatar and fall back to initials', async ({
   page,
   auth,
 }) => {
@@ -20,7 +20,10 @@ test('transaction cards show the beneficiary or creator avatar and fall back to 
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
-  const expense = page.getByRole('button', { name: /Mercado Feira/ });
+  const list = page.getByRole('main', { name: 'Transações' }).getByRole('list');
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await expect(list.locator('[data-slot="item-separator"]')).toHaveCount(2);
+  const expense = list.getByRole('button', { name: /Mercado Feira/ });
   await expect(expense.locator('img')).toHaveAttribute(
     'src',
     'https://images.example.test/avatar.png',
