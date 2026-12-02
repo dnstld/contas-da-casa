@@ -356,6 +356,12 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   const wallet = page.getByRole('combobox', { name: 'Carteira ativa' });
   expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
   const navbar = page.getByRole('banner');
+  const floatingAdd = navbar.getByRole('button', { name: 'Nova transação', exact: true });
+  await expect(floatingAdd).toHaveText('');
+  await expect(floatingAdd).toHaveCSS('position', 'fixed');
+  const floatingPosition = (await floatingAdd.boundingBox())!;
+  expect(floatingPosition.x + floatingPosition.width).toBe(390 - 16);
+  expect(floatingPosition.y + floatingPosition.height).toBe(760 - 16);
   const before = await Promise.all([
     chooser.boundingBox(),
     totals.boundingBox(),
@@ -368,6 +374,15 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   expect(
     await Promise.all([chooser.boundingBox(), totals.boundingBox(), navbar.boundingBox()]),
   ).toEqual(before);
+  expect(await floatingAdd.boundingBox()).toEqual(floatingPosition);
+  const list = page.locator('.finance-scroll');
+  await list.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+  const lastRow = (await list.getByRole('button').last().boundingBox())!;
+  expect(lastRow.y + lastRow.height).toBeLessThan(floatingPosition.y);
+  await floatingAdd.click();
+  await expect(page.getByRole('dialog', { name: 'Nova transação' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(floatingAdd).toBeFocused();
   await chooser.focus();
   await page.keyboard.press('Enter');
   for (const shortcut of ['Hoje', 'Este mês', 'Este ano', 'Últimos 7 dias']) {
@@ -396,12 +411,34 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   await expect(
     navbar.getByRole('navigation', { name: 'Menu principal' }).getByRole('button'),
   ).toHaveText(menuLabels);
-  await expect(navbar.getByRole('button', { name: 'Nova transação' })).toBeVisible();
+  const desktopAdd = navbar.getByRole('button', { name: 'Nova transação', exact: true });
+  await expect(desktopAdd).toHaveCount(1);
+  await expect(desktopAdd).toHaveText('Nova transação');
   expect((await totals.boundingBox())!.height).toBeLessThan(60);
   expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
   expect(
     (await page.getByRole('main', { name: 'Transações' }).boundingBox())!.width,
   ).toBeLessThanOrEqual(480);
+});
+
+test('keeps the two mobile add entry points when the transaction list is empty', async ({
+  page,
+  auth,
+}) => {
+  auth.finance.rows.length = 0;
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await expect(page.getByText('Nenhuma transação no período')).toBeVisible();
+  const add = page.getByRole('button', { name: 'Nova transação', exact: true });
+  await expect(add).toHaveCount(1);
+  await expect(add).toHaveCSS('position', 'fixed');
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Menu principal' })
+      .getByRole('button', { name: 'Nova transação' }),
+  ).toBeEnabled();
 });
 
 test('scrolls category and wallet lists independently of their controls', async ({

@@ -19,7 +19,7 @@ export function FinanceState({
   kind?: 'empty' | 'error' | 'offline';
   title: string;
   description: string;
-  action?: { label: string; run: () => void };
+  action?: { label: string; run: () => void; className?: string };
 }) {
   if (kind !== 'empty') {
     const Icon = kind === 'offline' ? WifiOff : CircleAlert;
@@ -30,7 +30,7 @@ export function FinanceState({
         <AlertDescription>
           <p>{description}</p>
           {action && (
-            <Button variant="outline" onClick={action.run}>
+            <Button variant="outline" className={action.className} onClick={action.run}>
               {action.label}
             </Button>
           )}
@@ -48,7 +48,7 @@ export function FinanceState({
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
       {action && (
-        <EmptyContent>
+        <EmptyContent className={action.className}>
           <Button onClick={action.run}>{action.label}</Button>
         </EmptyContent>
       )}

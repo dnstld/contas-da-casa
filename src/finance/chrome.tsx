@@ -283,6 +283,21 @@ export function FinanceNavbar({
           </SheetContent>
         </Sheet>
       </div>
+      {view === 'transactions' && (
+        <Button
+          type="button"
+          size="icon"
+          className="finance-floating-add fixed z-10 size-(--finance-floating-add-size) rounded-full shadow-lg md:hidden"
+          aria-label="Nova transação"
+          disabled={!canAdd}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            onAdd();
+          }}
+        >
+          <Plus className="size-6" aria-hidden="true" />
+        </Button>
+      )}
     </header>
   );
 }

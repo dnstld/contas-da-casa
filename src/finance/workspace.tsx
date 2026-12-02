@@ -189,6 +189,7 @@ export function FinanceWorkspace({
       <main
         className="finance-column flex min-h-0 flex-1 flex-col pt-4"
         aria-label={viewLabels[view]}
+        data-view={view}
       >
         {view === 'transactions' && ready && (
           <Totals
@@ -230,7 +231,11 @@ export function FinanceWorkspace({
                 <FinanceState
                   title="Nenhuma transação no período"
                   description="Registre uma transação ou escolha outro período."
-                  action={{ label: 'Nova transação', run: () => edit() }}
+                  action={{
+                    label: 'Nova transação',
+                    run: () => edit(),
+                    className: 'hidden md:flex',
+                  }}
                 />
               )
             ) : (
