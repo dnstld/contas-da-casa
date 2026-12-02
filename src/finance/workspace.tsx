@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CurrentProfile } from '@/profile/currentProfile';
 import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
-import { readTransactions, readWalletData, readWallets } from './data';
+import { readItemUsage, readTransactions, readWalletData, readWallets } from './data';
 import { FinanceLoading } from './loading';
 import {
   periodRange,
@@ -102,6 +102,17 @@ export function FinanceWorkspace({
       [activeId, client, start, end],
     ),
   );
+  const itemUsage = useResource(
+    activeId ? `${access.epoch}:${activeId}` : null,
+    online,
+    useCallback(
+      (signal) =>
+        activeId
+          ? readItemUsage(client, activeId, signal)
+          : Promise.reject(new Error('Nenhuma carteira selecionada.')),
+      [activeId, client],
+    ),
+  );
   const opener = useRef<HTMLElement | null>(null);
   const [draft, setDraft] = useState<{
     wallet: Wallet;
@@ -169,6 +180,7 @@ export function FinanceWorkspace({
   function refreshAll() {
     details.retry();
     transactions.retry();
+    itemUsage.poll();
   }
 
   return (
@@ -242,9 +254,11 @@ export function FinanceWorkspace({
               <Categories
                 key={active.id}
                 categories={details.data!.categories}
+                items={details.data!.items}
                 wallet={active}
                 client={client}
                 online={online}
+                accountIsCurrent={accountIsCurrent}
                 rows={transactions.data!}
                 members={members!}
                 period={period}
@@ -269,6 +283,7 @@ export function FinanceWorkspace({
           accountIsCurrent={accountIsCurrent}
           client={client}
           rankedRows={visibleDraft.rows}
+          itemUsage={itemUsage.data}
           close={closeDraft}
           onSaved={refreshAll}
           onMembershipChanged={revalidateAccess}

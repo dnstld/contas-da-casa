@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { List, Pencil, Plus } from 'lucide-react';
+import { List, Pencil, Plus, Tags } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -22,12 +22,14 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { CategoryItems } from './category-items';
 import { checked } from './data';
 import {
   money,
   periodLabel,
   summarize,
   type Category,
+  type CategoryItem,
   type Kind,
   type Member,
   type Period,
@@ -41,14 +43,19 @@ export function KindTabs({
   value,
   onChange,
   noun = false,
+  fullWidth = false,
 }: {
   value: Kind;
   onChange: (value: Kind) => void;
   noun?: boolean;
+  fullWidth?: boolean;
 }) {
   return (
     <Tabs value={value} onValueChange={(value) => onChange(value as Kind)}>
-      <TabsList aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'}>
+      <TabsList
+        aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'}
+        className={fullWidth ? 'grid w-full grid-cols-2' : undefined}
+      >
         <TabsTrigger value="expense">{noun ? 'Despesa' : 'Gastos'}</TabsTrigger>
         <TabsTrigger value="income">{noun ? 'Receita' : 'Entradas'}</TabsTrigger>
       </TabsList>
@@ -157,18 +164,22 @@ export function CategoryForm({
 
 export function Categories({
   categories,
+  items,
   wallet,
   client,
   online,
+  accountIsCurrent,
   rows,
   members,
   period,
   onChange,
 }: {
   categories: Category[];
+  items: CategoryItem[];
   wallet: Wallet;
   client: SupabaseClient;
   online: boolean;
+  accountIsCurrent: () => boolean;
   rows: Transaction[];
   members: Member[];
   period: Period;
@@ -176,6 +187,7 @@ export function Categories({
 }) {
   const [kind, setKind] = useState<Kind>('expense');
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
+  const [managing, setManaging] = useState<Category | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const activity = summarize(rows);
@@ -189,6 +201,10 @@ export function Categories({
   function open(category: Category | 'new') {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditing(category);
+  }
+  function closeItems() {
+    setManaging(null);
+    requestAnimationFrame(() => opener.current?.focus());
   }
   return (
     <div className="flex min-h-0 flex-col gap-4">
@@ -230,7 +246,7 @@ export function Categories({
                     {count === 1 ? '1 transação' : `${count} transações`}
                     {category.archived_at ? ' · Arquivada' : ''}
                   </p>
-                  <div className="mt-auto flex justify-between gap-1">
+                  <div className="mt-auto flex flex-wrap justify-between gap-1">
                     <Button
                       size="icon-sm"
                       variant="outline"
@@ -240,6 +256,19 @@ export function Categories({
                     >
                       <Pencil />
                     </Button>
+                    {!category.archived_at && (
+                      <Button
+                        size="icon-sm"
+                        variant="outline"
+                        aria-label={`Gerenciar itens de ${category.name}`}
+                        onClick={(event) => {
+                          opener.current = event.currentTarget;
+                          setManaging(category);
+                        }}
+                      >
+                        <Tags />
+                      </Button>
+                    )}
                     <Dialog>
                       <DialogTrigger asChild>
                         <Button
@@ -323,6 +352,17 @@ export function Categories({
           )}
         </SheetContent>
       </Sheet>
+      {managing && (
+        <CategoryItems
+          category={managing}
+          items={items}
+          wallet={wallet}
+          client={client}
+          accountIsCurrent={accountIsCurrent}
+          onClose={closeItems}
+          onChange={onChange}
+        />
+      )}
     </div>
   );
 }

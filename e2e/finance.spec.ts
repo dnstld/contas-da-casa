@@ -260,7 +260,7 @@ test('creates a category from the income form and edits the saved transaction', 
   await expect(page.getByLabel('Valor')).toHaveValue('2750');
   await page.getByRole('button', { name: 'Adicionar descrição' }).click();
   await page.getByRole('combobox', { name: 'Descrição' }).fill('Consultoria');
-  await page.getByRole('button', { name: 'Salvar para reutilizar' }).click();
+  await page.getByRole('button', { name: /Usar e salvar como sugestão/ }).click();
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   const row = page.getByRole('button', { name: /Freelance Consultoria/ });
   await row.click();
@@ -280,6 +280,7 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
   date.setDate(today.getDate() === 1 ? 2 : today.getDate() - 1);
   const day = dateKey(date);
   await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(
     (session) => localStorage.setItem('sb-auth-auth-token', JSON.stringify(session)),
     syntheticSession(),
@@ -291,6 +292,20 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
     .getByRole('button', { name: 'Nova transação' })
     .click();
   const dateButton = page.getByRole('button', { name: /^Data / });
+  const amount = page.getByLabel('Valor');
+  const tabs = page.getByRole('tablist', { name: 'Tipo de registro' });
+  const [dateBox, amountBox, tabsBox] = await Promise.all([
+    dateButton.boundingBox(),
+    amount.boundingBox(),
+    tabs.boundingBox(),
+  ]);
+  expect(dateBox).toMatchObject({
+    y: amountBox?.y,
+    width: amountBox?.width,
+    height: amountBox?.height,
+  });
+  expect(dateBox?.x).toBe(tabsBox?.x);
+  expect(amountBox!.x + amountBox!.width).toBe(tabsBox!.x + tabsBox!.width);
   await dateButton.click();
   const calendar = page.getByRole('grid');
   await expect(calendar).toBeVisible();
@@ -304,28 +319,137 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
     new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(date),
   );
 
+  const categoryChip = page.getByRole('button', { name: 'Mercado', exact: true });
+  await expect(categoryChip).toHaveAttribute('data-variant', 'outline');
   await page.getByRole('button', { name: 'Selecionar categoria' }).click();
   const category = page.getByRole('combobox', { name: 'Buscar categoria' });
+  await expect(page.getByRole('heading', { name: 'Escolher categoria' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(category).toBeFocused();
   await category.fill('merca');
   await expect(page.getByRole('option', { name: 'Mercado' })).toBeVisible();
   await category.press('ArrowDown');
   await category.press('Enter');
   await expect(page.getByRole('button', { name: 'Selecionar categoria, Mercado' })).toBeVisible();
+  await expect(categoryChip).toHaveAttribute('aria-pressed', 'true');
+  await expect(categoryChip).toHaveCSS('background-color', 'rgb(32, 66, 55)');
 
   await page.getByRole('button', { name: 'Adicionar descrição' }).click();
   const description = page.getByRole('combobox', { name: 'Descrição' });
+  await expect(page.getByRole('heading', { name: 'Para quê?' })).toBeFocused();
+  await expect(page.getByText('Mais usados', { exact: true })).toBeVisible();
+  await expect(description).toHaveValue('');
+  await page.keyboard.press('Tab');
   await expect(description).toBeFocused();
   await description.fill('compr');
   await expect(page.getByRole('option', { name: /Compras/ })).toBeVisible();
   await description.press('ArrowDown');
   await description.press('Enter');
   await expect(page.getByLabel('Valor')).toHaveValue('4200');
+  await page.getByRole('button', { name: 'Para quê? Compras' }).click();
+  await expect(description).toHaveValue('');
+  await expect(page.getByRole('option', { name: 'Compras, item atual' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar' }).click();
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(auth.finance.rows.find((row) => row.description === 'Compras')).toMatchObject({
     occurred_at: day,
   });
+});
+
+test('ranks saved suggestions across periods and keeps one-off descriptions unlinked', async ({
+  page,
+  auth,
+}) => {
+  const [groceries] = auth.finance.items;
+  for (const [index, name] of ['Almoço', 'Bebidas', 'Doces', 'Frutas', 'Verduras'].entries()) {
+    auth.finance.items.push({ ...groceries, id: `item-${index}`, name });
+  }
+  auth.finance.rows.push({
+    ...auth.finance.rows[0],
+    id: 'historical-item',
+    category_item_id: 'item-4',
+    occurred_at: '2020-01-02',
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Nova transação', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Mercado', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Verduras' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Frutas' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Adicionar descrição' }).click();
+  await expect(
+    sheet.getByRole('group', { name: 'Mais usados' }).getByRole('option').first(),
+  ).toHaveText('Verduras');
+  await expect(sheet.getByRole('group', { name: 'Todos os itens' }).getByRole('option')).toHaveText(
+    'Frutas',
+  );
+  const search = sheet.getByRole('combobox', { name: 'Descrição' });
+  await search.fill('almoç');
+  await expect(sheet.getByRole('option', { name: 'Almoço' })).toBeVisible();
+  await search.fill('almoc');
+  await expect(sheet.getByRole('option')).toHaveCount(0);
+  await search.fill('Compras');
+  await expect(sheet.getByRole('button', { name: /Usar e salvar como sugestão/ })).toHaveCount(0);
+  await sheet.getByRole('button', { name: /Usar “Compras”/ }).press('Enter');
+  await sheet.getByLabel('Valor').fill('1400');
+  await sheet.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(auth.finance.rows[0]).toMatchObject({ description: 'Compras', category_item_id: null });
+});
+
+test('manages a category suggestion and restores it from the transaction picker', async ({
+  page,
+  auth,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  await page.getByRole('button', { name: 'Gerenciar itens de Mercado' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Adicionar item' }).click();
+  await sheet.getByLabel('Nome do item').fill('Feira');
+  await sheet.getByLabel('Valor padrão').fill('3500');
+  await sheet.getByLabel('Repetição').selectOption('weekly');
+  await sheet.getByLabel('Próxima data').fill('2026-12-10');
+  await sheet.getByRole('button', { name: 'Salvar item' }).click();
+  await sheet.getByRole('button', { name: /^Feira / }).click();
+  await sheet.getByLabel('Nome do item').fill('Feira semanal');
+  await sheet.getByRole('button', { name: 'Salvar item' }).click();
+  const saved = sheet.getByRole('button', { name: /Feira semanal/ });
+  await expect(saved).toContainText('Toda semana');
+  await saved.click();
+  await sheet.getByRole('button', { name: 'Arquivar' }).click();
+  await expect(sheet.getByRole('tab', { name: 'Arquivados' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(saved).toBeVisible();
+  await sheet.getByRole('button', { name: 'Fechar' }).click();
+  await page.getByRole('button', { name: 'Contas da casa', exact: true }).click();
+  await page.getByRole('button', { name: 'Nova transação', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Mercado', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Adicionar descrição' }).click();
+  await sheet.getByRole('combobox', { name: 'Descrição' }).fill('feira semanal');
+  await sheet.getByRole('button', { name: 'Desarquivar “Feira semanal”' }).click();
+  await expect(sheet.getByLabel('Valor')).toHaveValue('3500');
+  expect(auth.finance.items.find((item) => item.name === 'Feira semanal')).toMatchObject({
+    recurrence: 'weekly',
+    next_due_on: '2026-12-10',
+    archived_at: null,
+  });
+  await sheet.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  await page.getByRole('button', { name: 'Gerenciar itens de Mercado' }).click();
+  await saved.click();
+  await sheet.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Confirmar exclusão' }).click();
+  await expect(saved).toHaveCount(0);
+  expect(auth.finance.items.some((item) => item.name === 'Feira semanal')).toBe(false);
 });
 
 test('keeps totals and controls fixed while transaction rows scroll on phone and desktop', async ({
