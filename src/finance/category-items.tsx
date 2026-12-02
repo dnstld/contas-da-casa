@@ -323,7 +323,7 @@ export function CategoryItems({
         ) : (
           <>
             <Tabs value={segment} onValueChange={setSegment}>
-              <TabsList aria-label="Status dos itens">
+              <TabsList aria-label="Status dos itens" className="grid w-full grid-cols-2">
                 <TabsTrigger value="active">Ativos</TabsTrigger>
                 <TabsTrigger value="archived">Arquivados</TabsTrigger>
               </TabsList>

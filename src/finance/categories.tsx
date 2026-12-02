@@ -125,7 +125,7 @@ export function CategoryForm({
   }
   return (
     <form className="space-y-4" onSubmit={submit}>
-      {!category && !fixedType && <KindTabs value={kind} onChange={setKind} noun />}
+      {!category && !fixedType && <KindTabs value={kind} onChange={setKind} noun fullWidth />}
       <Field>
         <FieldLabel htmlFor="category-name">Nome da categoria</FieldLabel>
         <Input
