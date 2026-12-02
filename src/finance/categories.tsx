@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { List, Pencil, Plus } from 'lucide-react';
+import { List, Pencil, Plus, Tags } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -12,8 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Form, TextField } from '@/components/ui/form';
 import {
   Sheet,
   SheetContent,
@@ -22,12 +21,14 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { CategoryItems } from './category-items';
 import { checked } from './data';
 import {
   money,
   periodLabel,
   summarize,
   type Category,
+  type CategoryItem,
   type Kind,
   type Member,
   type Period,
@@ -41,14 +42,16 @@ export function KindTabs({
   value,
   onChange,
   noun = false,
+  fullWidth = false,
 }: {
   value: Kind;
   onChange: (value: Kind) => void;
   noun?: boolean;
+  fullWidth?: boolean;
 }) {
   return (
     <Tabs value={value} onValueChange={(value) => onChange(value as Kind)}>
-      <TabsList aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'}>
+      <TabsList aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'} fullWidth={fullWidth}>
         <TabsTrigger value="expense">{noun ? 'Despesa' : 'Gastos'}</TabsTrigger>
         <TabsTrigger value="income">{noun ? 'Receita' : 'Entradas'}</TabsTrigger>
       </TabsList>
@@ -117,20 +120,18 @@ export function CategoryForm({
     void save();
   }
   return (
-    <form className="space-y-4" onSubmit={submit}>
-      {!category && !fixedType && <KindTabs value={kind} onChange={setKind} noun />}
-      <Field>
-        <FieldLabel htmlFor="category-name">Nome da categoria</FieldLabel>
-        <Input
-          id="category-name"
-          autoFocus
-          maxLength={40}
-          required
-          value={name}
-          disabled={busy}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </Field>
+    <Form onSubmit={submit}>
+      {!category && !fixedType && <KindTabs value={kind} onChange={setKind} noun fullWidth />}
+      <TextField
+        id="category-name"
+        label="Nome da categoria"
+        autoFocus
+        maxLength={40}
+        required
+        value={name}
+        disabled={busy}
+        onChange={(event) => setName(event.target.value)}
+      />
       {error && <FinanceState kind="error" title="Categoria não salva" description={error} />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {category && (
@@ -151,24 +152,28 @@ export function CategoryForm({
           {category ? 'Salvar' : 'Criar categoria'}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 
 export function Categories({
   categories,
+  items,
   wallet,
   client,
   online,
+  accountIsCurrent,
   rows,
   members,
   period,
   onChange,
 }: {
   categories: Category[];
+  items: CategoryItem[];
   wallet: Wallet;
   client: SupabaseClient;
   online: boolean;
+  accountIsCurrent: () => boolean;
   rows: Transaction[];
   members: Member[];
   period: Period;
@@ -176,6 +181,7 @@ export function Categories({
 }) {
   const [kind, setKind] = useState<Kind>('expense');
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
+  const [managing, setManaging] = useState<Category | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const activity = summarize(rows);
@@ -190,9 +196,13 @@ export function Categories({
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditing(category);
   }
+  function closeItems() {
+    setManaging(null);
+    requestAnimationFrame(() => opener.current?.focus());
+  }
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex min-h-0 flex-col gap-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <KindTabs value={kind} onChange={setKind} />
         <Button variant="outline" disabled={!online} onClick={() => open('new')}>
           <Plus /> Nova categoria
@@ -202,6 +212,7 @@ export function Categories({
         <Button
           variant="ghost"
           size="sm"
+          className="shrink-0 self-start"
           aria-pressed={showArchived}
           onClick={() => setShowArchived((value) => !value)}
         >
@@ -214,7 +225,7 @@ export function Categories({
           description="Crie uma categoria para organizar suas transações."
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="finance-scroll grid grid-cols-2 gap-3">
           {ordered.map((category) => {
             const total = activity.get(category.id);
             const count = total?.count ?? 0;
@@ -229,7 +240,7 @@ export function Categories({
                     {count === 1 ? '1 transação' : `${count} transações`}
                     {category.archived_at ? ' · Arquivada' : ''}
                   </p>
-                  <div className="mt-auto flex justify-between gap-1">
+                  <div className="mt-auto flex flex-wrap justify-between gap-1">
                     <Button
                       size="icon-sm"
                       variant="outline"
@@ -239,6 +250,19 @@ export function Categories({
                     >
                       <Pencil />
                     </Button>
+                    {!category.archived_at && (
+                      <Button
+                        size="icon-sm"
+                        variant="outline"
+                        aria-label={`Gerenciar itens de ${category.name}`}
+                        onClick={(event) => {
+                          opener.current = event.currentTarget;
+                          setManaging(category);
+                        }}
+                      >
+                        <Tags />
+                      </Button>
+                    )}
                     <Dialog>
                       <DialogTrigger asChild>
                         <Button
@@ -251,9 +275,9 @@ export function Categories({
                       </DialogTrigger>
                       <DialogContent
                         showCloseButton={false}
-                        className="max-h-[85dvh] overflow-y-auto"
+                        className="flex max-h-[85dvh] flex-col"
                       >
-                        <DialogHeader>
+                        <DialogHeader className="shrink-0">
                           <DialogTitle>{category.name}</DialogTitle>
                           <DialogDescription>{periodLabel(period)}</DialogDescription>
                         </DialogHeader>
@@ -272,7 +296,9 @@ export function Categories({
                           />
                         )}
                         <DialogClose asChild>
-                          <Button variant="outline">Fechar</Button>
+                          <Button variant="outline" className="shrink-0">
+                            Fechar
+                          </Button>
                         </DialogClose>
                       </DialogContent>
                     </Dialog>
@@ -320,6 +346,17 @@ export function Categories({
           )}
         </SheetContent>
       </Sheet>
+      {managing && (
+        <CategoryItems
+          category={managing}
+          items={items}
+          wallet={wallet}
+          client={client}
+          accountIsCurrent={accountIsCurrent}
+          onClose={closeItems}
+          onChange={onChange}
+        />
+      )}
     </div>
   );
 }

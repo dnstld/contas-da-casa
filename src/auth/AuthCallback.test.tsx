@@ -80,7 +80,7 @@ describe('OAuth callback', () => {
     expect(await screen.findByRole('heading', { name: 'Test Person' })).toBeVisible();
     expect(mock.auth.exchangeCodeForSession).toHaveBeenCalledExactlyOnceWith('synthetic-code');
     await act(async () => read.resolve({ data: { session: null }, error: null }));
-    expect(screen.getByRole('heading')).toHaveTextContent('Test Person');
+    expect(screen.getByRole('heading', { name: 'Test Person', level: 2 })).toBeVisible();
   });
 
   it.each([
@@ -145,7 +145,7 @@ describe('OAuth callback', () => {
     mock.auth.getSession.mockResolvedValue({ data: { session: syntheticSession() }, error: null });
     await setup('/auth/callback?error=access_denied', mock);
     await userEvent.click(screen.getByRole('link', { name: 'Voltar' }));
-    expect(await screen.findByRole('heading')).toHaveTextContent('Test Person');
+    expect(await screen.findByRole('heading', { name: 'Test Person', level: 2 })).toBeVisible();
     expect(mock.auth.signOut).not.toHaveBeenCalled();
   });
 

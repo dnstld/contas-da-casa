@@ -41,7 +41,7 @@ describe('offline authentication', () => {
     await act(async () => read.resolve({ data: { session: syntheticSession() }, error: null }));
     expect(await screen.findByText('person@example.test')).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent('carregar seu perfil');
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
   });
   it('bounds a hung session read even when connectivity is reported online', async () => {
     vi.useFakeTimers();
@@ -96,7 +96,7 @@ describe('offline authentication', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Voltar' }));
     expect(await screen.findByText('person@example.test')).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent('Conecte-se para carregar seu perfil');
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(mock.auth.signOut).not.toHaveBeenCalled();
   });
 });

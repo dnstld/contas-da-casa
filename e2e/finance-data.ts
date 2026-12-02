@@ -44,6 +44,8 @@ export function financeFixture() {
       category_id: 'market',
       name: 'Compras',
       default_amount_cents: 4200,
+      recurrence: 'none',
+      next_due_on: null,
       archived_at: null,
       wallet_id: 'shared',
     },
@@ -160,12 +162,45 @@ export function financeFixture() {
       }
       case '/rest/v1/category_items': {
         if (method === 'GET') return json(items.filter((value) => value.wallet_id === walletId));
-        const value = { id: crypto.randomUUID(), archived_at: null, ...request.postDataJSON() };
-        items.push(value);
+        const categoryId = url.searchParams.get('category_id')?.slice(3);
+        const index = items.findIndex(
+          (item) =>
+            item.id === id && item.wallet_id === walletId && item.category_id === categoryId,
+        );
+        if (method !== 'POST' && index < 0) return route.fulfill({ status: 404 });
+        if (method === 'DELETE') {
+          if (rows.some((row) => row.category_item_id === id)) {
+            return route.fulfill({ status: 409, json: { code: '23503' } });
+          }
+          return json(items.splice(index, 1)[0]);
+        }
+        const value =
+          method === 'POST'
+            ? {
+                id: crypto.randomUUID(),
+                archived_at: null,
+                recurrence: 'none',
+                next_due_on: null,
+                default_amount_cents: null,
+                ...request.postDataJSON(),
+              }
+            : Object.assign(items[index], request.postDataJSON());
+        if (method === 'POST') items.push(value);
         return json(value);
       }
       case '/rest/v1/transactions': {
         if (method === 'GET') {
+          if (url.searchParams.get('select') === 'category_item_id') {
+            const offset = Number(url.searchParams.get('offset') ?? 0);
+            const limit = Number(url.searchParams.get('limit') ?? 500);
+            return json(
+              rows
+                .filter((row) => row.wallet_id === walletId && row.category_item_id)
+                .sort((a, b) => a.id.localeCompare(b.id))
+                .slice(offset, offset + limit)
+                .map(({ category_item_id }) => ({ category_item_id })),
+            );
+          }
           const category = url.searchParams.get('category_id')?.slice(3);
           const amount = url.searchParams.get('amount_cents')?.slice(3);
           const dateFilters = url.searchParams.getAll('occurred_at');
@@ -240,5 +275,5 @@ export function financeFixture() {
         return undefined;
     }
   }
-  return { handle, wallets, categories, rows, failures, avatarUrls };
+  return { handle, wallets, categories, items, rows, failures, avatarUrls };
 }

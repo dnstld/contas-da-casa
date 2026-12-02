@@ -1,11 +1,15 @@
 export const currencies = ['BRL', 'USD', 'EUR'] as const;
 export type Currency = (typeof currencies)[number];
 export type Kind = 'expense' | 'income';
+export const itemRecurrences = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
+export type ItemRecurrence = (typeof itemRecurrences)[number];
+export const itemNameLimit = 40;
+export const transactionDescriptionLimit = 50;
 export const viewLabels = {
   transactions: 'Transações',
   categories: 'Categorias',
   wallets: 'Carteiras',
-  settings: 'Configurações',
+  account: 'Conta',
 };
 export type View = keyof typeof viewLabels;
 
@@ -28,6 +32,8 @@ export interface CategoryItem {
   category_id: string;
   name: string;
   default_amount_cents: number | null;
+  recurrence: ItemRecurrence;
+  next_due_on: string | null;
   archived_at: string | null;
 }
 

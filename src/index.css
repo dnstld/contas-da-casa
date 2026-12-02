@@ -98,6 +98,8 @@
 .finance-shell {
   --finance-width: 100%;
   --finance-padding: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --finance-bottom-inset: max(1rem, env(safe-area-inset-bottom));
+  --finance-floating-add-size: 3.5rem;
   font-family: Lato, system-ui, sans-serif;
 }
 
@@ -119,5 +121,22 @@
 }
 
 .finance-scroll {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.finance-column .finance-scroll {
+  padding-bottom: var(--finance-bottom-inset);
+}
+
+.finance-floating-add {
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: var(--finance-bottom-inset);
+}
+
+@media (width < 48rem) {
+  .finance-column[data-view='transactions'] .finance-scroll {
+    padding-bottom: calc(var(--finance-bottom-inset) + var(--finance-floating-add-size) + 0.5rem);
+  }
 }

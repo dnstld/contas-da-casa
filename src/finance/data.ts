@@ -10,6 +10,7 @@ export function checked<T>({ data, error }: Result<T>): T {
 }
 
 const pageSize = 500;
+const itemColumns = 'id,category_id,name,default_amount_cents,recurrence,next_due_on,archived_at';
 async function allRows<T>(page: (from: number, to: number) => PromiseLike<Result<T[]>>) {
   const rows: T[] = [];
   for (let start = 0; ; start += pageSize) {
@@ -56,7 +57,7 @@ export function readWalletData(client: SupabaseClient, walletId: string, signal:
     allRows((from, to) =>
       client
         .from('category_items')
-        .select('id,category_id,name,default_amount_cents,archived_at')
+        .select(itemColumns)
         .eq('wallet_id', walletId)
         .order('id')
         .range(from, to)
@@ -89,6 +90,45 @@ export function readWalletData(client: SupabaseClient, walletId: string, signal:
     members,
     firstYear: Number(earliest[0]?.occurred_at.slice(0, 4)) || new Date().getFullYear(),
   }));
+}
+
+export async function readItemUsage(client: SupabaseClient, walletId: string, signal: AbortSignal) {
+  const rows = await allRows((from, to) =>
+    client
+      .from('transactions')
+      .select('category_item_id')
+      .eq('wallet_id', walletId)
+      .not('category_item_id', 'is', null)
+      .order('id')
+      .range(from, to)
+      .abortSignal(signal)
+      .returns<{ category_item_id: string }[]>(),
+  );
+  const counts = new Map<string, number>();
+  for (const { category_item_id: id } of rows) {
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export async function saveCategoryItem(
+  client: SupabaseClient,
+  walletId: string,
+  categoryId: string,
+  change: Partial<
+    Pick<
+      CategoryItem,
+      'name' | 'default_amount_cents' | 'recurrence' | 'next_due_on' | 'archived_at'
+    >
+  >,
+  signal: AbortSignal,
+  id?: string,
+) {
+  const table = client.from('category_items');
+  const write = id
+    ? table.update(change).eq('wallet_id', walletId).eq('category_id', categoryId).eq('id', id)
+    : table.insert({ ...change, wallet_id: walletId, category_id: categoryId });
+  return checked(await write.select(itemColumns).abortSignal(signal).single<CategoryItem>());
 }
 
 const transactionColumns =

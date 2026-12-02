@@ -1,11 +1,8 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale/pt-BR';
-import { CalendarDays, ChevronRight, Plus, WifiOff } from 'lucide-react';
+import { Check, ChevronRight, Plus, RotateCcw, Save, WifiOff } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import {
   Command,
   CommandEmpty,
@@ -14,9 +11,8 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Field, FieldTitle } from '@/components/ui/field';
+import { FieldButton, Form, FormField } from '@/components/ui/form';
 import {
   Sheet,
   SheetContent,
@@ -25,11 +21,14 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { CategoryForm, KindTabs } from './categories';
-import { checked, readDuplicates } from './data';
+import { CurrencyField } from './currency-input';
+import { DateField } from './date-field';
+import { checked, readDuplicates, saveCategoryItem } from './data';
 import {
   dateKey,
+  itemNameLimit,
   memberName,
-  money,
+  transactionDescriptionLimit,
   type Category,
   type CategoryItem,
   type Kind,
@@ -45,71 +44,7 @@ const starters = {
   expense: ['Mercado', 'Alimentação', 'Transporte', 'Moradia', 'Saúde'],
   income: ['Salário', 'Reembolso', 'Freelance', 'Investimentos'],
 };
-const transactionDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
-const calendarDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' });
-
-function TransactionDateField({ day, onChange }: { day: string; onChange: (day: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const selected = new Date(`${day}T12:00:00`);
-  return (
-    <Field>
-      <FieldLabel id="transaction-date-label" htmlFor="transaction-date">
-        Data
-      </FieldLabel>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            id="transaction-date"
-            variant="outline"
-            className="min-h-11 justify-start"
-            aria-labelledby="transaction-date-label transaction-date-value"
-          >
-            <CalendarDays aria-hidden="true" />
-            <span id="transaction-date-value">{transactionDateFormat.format(selected)}</span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          aria-labelledby="transaction-date-label"
-          className="w-auto max-w-[calc(100vw-1rem)] p-0"
-          onOpenAutoFocus={(event) => {
-            const selectedDay = (
-              event.currentTarget as HTMLElement
-            ).querySelector<HTMLButtonElement>('[data-selected-single="true"]');
-            if (selectedDay) {
-              event.preventDefault();
-              selectedDay.focus();
-            }
-          }}
-        >
-          <Calendar
-            mode="single"
-            required
-            locale={ptBR}
-            labels={{
-              labelNav: () => 'Navegação do calendário',
-              labelPrevious: () => 'Mês anterior',
-              labelNext: () => 'Próximo mês',
-              labelDayButton: (date, modifiers) => {
-                const label = calendarDateFormat.format(date);
-                return `${modifiers.today ? 'Hoje, ' : ''}${label}${modifiers.selected ? ', selecionado' : ''}`;
-              },
-            }}
-            selected={selected}
-            defaultMonth={selected}
-            showOutsideDays={false}
-            className="p-2 [--cell-size:clamp(2rem,9vw,2.75rem)]"
-            onSelect={(value) => {
-              onChange(format(value, 'yyyy-MM-dd'));
-              setOpen(false);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-    </Field>
-  );
-}
+const itemQuickPickLimit = 5;
 
 function filterName(name: string) {
   return name
@@ -130,6 +65,7 @@ export function TransactionForm({
   accountIsCurrent,
   client,
   rankedRows,
+  itemUsage,
   close,
   onSaved,
   onMembershipChanged,
@@ -145,6 +81,7 @@ export function TransactionForm({
   accountIsCurrent: () => boolean;
   client: SupabaseClient;
   rankedRows: Transaction[];
+  itemUsage?: ReadonlyMap<string, number>;
   close: () => void;
   onSaved: () => void;
   onMembershipChanged: () => void;
@@ -174,12 +111,16 @@ export function TransactionForm({
   const [categories, setCategories] = useState(initialCategories);
   const [items, setItems] = useState(initialItems);
   const [step, setStep] = useState<Step>('form');
+  const sheetTitle = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState('');
   const [duplicates, setDuplicates] = useState<Transaction[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'failed' | 'conflict' | 'beneficiary' | null>(null);
   const pending = useRef(false);
   const activeWrite = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (step === 'category' || step === 'item') sheetTitle.current?.focus();
+  }, [step]);
   useLayoutEffect(() => {
     const cancel = () => activeWrite.current?.abort();
     window.addEventListener('offline', cancel);
@@ -191,11 +132,8 @@ export function TransactionForm({
   const creationId = useRef(crypto.randomUUID());
   const category = categories.find((value) => value.id === categoryId);
   const categoryUsage = new Map<string, number>();
-  const itemUsage = new Map<string, number>();
   for (const row of rankedRows) {
     categoryUsage.set(row.category_id, (categoryUsage.get(row.category_id) ?? 0) + 1);
-    if (row.category_item_id)
-      itemUsage.set(row.category_item_id, (itemUsage.get(row.category_item_id) ?? 0) + 1);
   }
   const matchingCategories = categories
     .filter((value) => value.type === kind && !value.archived_at)
@@ -208,11 +146,17 @@ export function TransactionForm({
     .filter((value) => value.category_id === categoryId && !value.archived_at)
     .sort(
       (a, b) =>
-        (itemUsage.get(b.id) ?? 0) - (itemUsage.get(a.id) ?? 0) ||
+        (itemUsage?.get(b.id) ?? 0) - (itemUsage?.get(a.id) ?? 0) ||
         a.name.localeCompare(b.name, 'pt-BR'),
     );
   const query = filterName(search.trim());
-  const itemName = search.trim().toLocaleLowerCase('pt-BR');
+  const typedDescription = search.trim();
+  const itemName = typedDescription.toLocaleLowerCase('pt-BR');
+  const itemResults = itemName
+    ? matchingItems
+        .filter((value) => value.name.toLocaleLowerCase('pt-BR').includes(itemName))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+    : matchingItems.slice(itemQuickPickLimit);
   const exactItem = items.find(
     (value) =>
       value.category_id === categoryId && value.name.toLocaleLowerCase('pt-BR') === itemName,
@@ -239,7 +183,7 @@ export function TransactionForm({
     setStep(next);
   }
   function selectCategory(value: Category) {
-    if (categoryId !== value.id) setItemId(null);
+    setItemId(null);
     setCategoryId(value.id);
     move('form');
   }
@@ -248,6 +192,22 @@ export function TransactionForm({
     setDescription(value.name);
     if (!amount && value.default_amount_cents) setAmount(value.default_amount_cents);
     move('form');
+  }
+  function saveSuggestedItem() {
+    void run(async (signal) => {
+      const saved = await saveCategoryItem(
+        client,
+        wallet.id,
+        categoryId,
+        exactItem ? { archived_at: null } : { name: typedDescription, recurrence: 'none' },
+        signal,
+        exactItem?.id,
+      );
+      if (!canWrite(signal)) return;
+      setItems((list) => [...list.filter((item) => item.id !== saved.id), saved]);
+      selectItem(saved);
+      onSaved();
+    });
   }
   function canWrite(signal?: AbortSignal) {
     return (
@@ -336,6 +296,23 @@ export function TransactionForm({
       </CommandItem>
     ));
   }
+  function itemChoices(values: CategoryItem[]) {
+    return values.map((value) => (
+      <CommandItem
+        key={value.id}
+        value={value.id}
+        className="justify-between"
+        disabled={busy}
+        aria-label={itemId === value.id ? `${value.name}, item atual` : undefined}
+        onSelect={() => selectItem(value)}
+      >
+        <span className="min-w-0 break-words">{value.name}</span>
+        {itemId === value.id && (
+          <Check aria-hidden="true" className="size-4 shrink-0 text-positive" />
+        )}
+      </CommandItem>
+    ));
+  }
   const title = {
     form: current ? 'Editar transação' : 'Nova transação',
     category: 'Escolher categoria',
@@ -353,7 +330,9 @@ export function TransactionForm({
     >
       <SheetContent onCloseAutoFocus={(event) => event.preventDefault()}>
         <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle ref={sheetTitle} tabIndex={-1} className="outline-none">
+            {title}
+          </SheetTitle>
           <SheetDescription>
             {step === 'duplicate'
               ? 'Já existe um registro com a mesma data, categoria e valor.'
@@ -393,62 +372,47 @@ export function TransactionForm({
           />
         )}
         {step === 'form' && (
-          <form className="space-y-5" onSubmit={submit}>
+          <Form onSubmit={submit}>
             <KindTabs
               value={kind}
               noun
+              fullWidth
               onChange={(value) => {
                 setKind(value);
                 setCategoryId('');
                 setItemId(null);
               }}
             />
-            <TransactionDateField day={day} onChange={setDay} />
-            <Field>
-              <FieldLabel htmlFor="transaction-amount">Valor</FieldLabel>
-              <div className="relative">
-                <Input
-                  id="transaction-amount"
-                  className="h-12 text-transparent caret-transparent"
-                  inputMode="numeric"
-                  value={amount ? String(amount) : ''}
-                  onFocus={(event) => event.target.select()}
-                  onChange={(event) =>
-                    setAmount(Number(event.target.value.replace(/\D/g, '').slice(0, 12)))
-                  }
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xl tabular-nums"
-                >
-                  {money(amount, wallet.currency)}
-                </span>
-              </div>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="transaction-category">
-                {kind === 'income' ? 'Entradas' : 'Gastos'}
-              </FieldLabel>
-              <Button
-                type="button"
+            <div className="grid grid-cols-2 gap-3">
+              <DateField id="transaction-date" label="Data" value={day} onChange={setDay} />
+              <CurrencyField
+                id="transaction-amount"
+                label="Valor"
+                currency={wallet.currency}
+                value={amount}
+                onChange={setAmount}
+              />
+            </div>
+            <FormField id="transaction-category" label={kind === 'income' ? 'Entradas' : 'Gastos'}>
+              <FieldButton
                 id="transaction-category"
                 aria-label={
                   category ? `Selecionar categoria, ${category.name}` : 'Selecionar categoria'
                 }
-                variant="outline"
                 className="justify-between"
                 onClick={() => move('category')}
               >
                 <span className="truncate">{category?.name || 'Selecionar categoria'}</span>
-                <ChevronRight />
-              </Button>
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+              </FieldButton>
               <div className="flex flex-wrap gap-2">
                 {matchingCategories.slice(0, 5).map((value) => (
                   <Button
                     key={value.id}
                     type="button"
                     size="sm"
-                    variant={categoryId === value.id ? 'secondary' : 'outline'}
+                    variant={categoryId === value.id ? 'selected' : 'outline'}
+                    aria-pressed={categoryId === value.id}
                     onClick={() => selectCategory(value)}
                   >
                     {value.name}
@@ -468,10 +432,10 @@ export function TransactionForm({
                     </Button>
                   ))}
               </div>
-            </Field>
+            </FormField>
             {(members.length > 1 || unavailableBeneficiary || departedHistoricalBeneficiary) && (
               <Field>
-                <span className="text-sm font-medium">Em nome de</span>
+                <FieldTitle id="transaction-beneficiary-label">Em nome de</FieldTitle>
                 {unavailableBeneficiary && (
                   <p role="alert">
                     O beneficiário selecionado saiu da carteira. Selecione um participante atual.
@@ -483,7 +447,11 @@ export function TransactionForm({
                     atual ou remova a atribuição.
                   </p>
                 )}
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Em nome de">
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-labelledby="transaction-beneficiary-label"
+                >
                   {current && (departedHistoricalBeneficiary || unavailableBeneficiary) && (
                     <Button
                       type="button"
@@ -502,7 +470,7 @@ export function TransactionForm({
                       type="button"
                       key={value.user_id}
                       size="sm"
-                      variant={beneficiary === value.user_id ? 'secondary' : 'outline'}
+                      variant={beneficiary === value.user_id ? 'selected' : 'outline'}
                       aria-pressed={beneficiary === value.user_id}
                       onClick={() => {
                         setBeneficiary(value.user_id);
@@ -515,28 +483,26 @@ export function TransactionForm({
                 </div>
               </Field>
             )}
-            <Field>
-              <FieldLabel htmlFor="transaction-description">Para quê?</FieldLabel>
-              <Button
-                type="button"
+            <FormField id="transaction-description" label="Para quê?">
+              <FieldButton
                 id="transaction-description"
                 aria-label={description ? `Para quê? ${description}` : 'Adicionar descrição'}
-                variant="outline"
                 className="justify-between"
                 disabled={!categoryId}
-                onClick={() => move('item', description)}
+                onClick={() => move('item')}
               >
-                <span className="truncate">{description || 'Adicionar descrição'}</span>
-                <ChevronRight />
-              </Button>
+                <span className="truncate">{description || 'Dê um nome'}</span>
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+              </FieldButton>
               {!!matchingItems.length && (
                 <div className="flex flex-wrap gap-2">
-                  {matchingItems.slice(0, 5).map((value) => (
+                  {matchingItems.slice(0, itemQuickPickLimit).map((value) => (
                     <Button
                       type="button"
                       key={value.id}
                       size="sm"
-                      variant={itemId === value.id ? 'secondary' : 'outline'}
+                      variant={itemId === value.id ? 'selected' : 'outline'}
+                      aria-pressed={itemId === value.id}
                       onClick={() => selectItem(value)}
                     >
                       {value.name}
@@ -544,7 +510,7 @@ export function TransactionForm({
                   ))}
                 </div>
               )}
-            </Field>
+            </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={close} disabled={busy}>
                 Cancelar
@@ -553,13 +519,12 @@ export function TransactionForm({
                 {busy ? 'Salvando…' : 'Salvar'}
               </Button>
             </div>
-          </form>
+          </Form>
         )}
         {step === 'category' && (
           <div className="space-y-3">
             <Command label="Buscar categoria" shouldFilter={false}>
               <CommandInput
-                autoFocus
                 placeholder="Buscar categoria"
                 value={search}
                 onValueChange={setSearch}
@@ -637,76 +602,86 @@ export function TransactionForm({
           <div className="space-y-3">
             <Command label="Descrição" shouldFilter={false}>
               <CommandInput
-                autoFocus
-                placeholder="Buscar ou digitar descrição"
+                placeholder="Buscar ou dar um nome"
                 value={search}
-                maxLength={100}
+                maxLength={transactionDescriptionLimit}
                 onValueChange={setSearch}
               />
-              <CommandList label="Descrições salvas">
-                <CommandEmpty>Nenhuma descrição salva encontrada.</CommandEmpty>
-                {matchingItems
-                  .filter((value) => filterName(value.name).includes(query))
-                  .map((value) => (
-                    <CommandItem
-                      key={value.id}
-                      value={value.id}
-                      className="justify-between"
-                      onSelect={() => selectItem(value)}
+              {typedDescription && (
+                <div
+                  className="grid gap-2 p-2"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.stopPropagation();
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-w-0 justify-start gap-3 p-3 text-left whitespace-normal"
+                    disabled={busy}
+                    onClick={() => {
+                      setItemId(null);
+                      setDescription(typedDescription);
+                      move('form');
+                    }}
+                  >
+                    <Plus aria-hidden="true" />
+                    <span className="min-w-0 break-words">
+                      Usar “{typedDescription}”
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        Usa este nome só nesta transação.
+                      </span>
+                    </span>
+                  </Button>
+                  {(!exactItem || exactItem.archived_at) && (
+                    <Button
+                      type="button"
+                      variant="selected"
+                      className="h-auto min-w-0 justify-start gap-3 p-3 text-left whitespace-normal"
+                      disabled={
+                        !online || busy || (!exactItem && typedDescription.length > itemNameLimit)
+                      }
+                      onClick={saveSuggestedItem}
                     >
-                      <span className="min-w-0 break-words">{value.name}</span>
-                      {value.default_amount_cents ? (
-                        <span className="shrink-0 tabular-nums">
-                          {money(value.default_amount_cents, wallet.currency)}
-                        </span>
-                      ) : null}
-                    </CommandItem>
-                  ))}
+                      {exactItem ? <RotateCcw aria-hidden="true" /> : <Save aria-hidden="true" />}
+                      <span className="min-w-0 break-words">
+                        {exactItem
+                          ? `Desarquivar “${exactItem.name}”`
+                          : 'Usar e salvar como sugestão'}
+                        {!exactItem && (
+                          <span className="block text-xs font-normal">
+                            {typedDescription.length > itemNameLimit
+                              ? `Sugestões podem ter até ${itemNameLimit} caracteres.`
+                              : 'Salva este nome como sugestão para esta categoria.'}
+                          </span>
+                        )}
+                      </span>
+                    </Button>
+                  )}
+                </div>
+              )}
+              {!typedDescription && !matchingItems.length && (
+                <p className="px-3 py-4 text-sm text-muted-foreground">
+                  Digite para que foi e salve para reutilizar na próxima vez em {category?.name}.
+                </p>
+              )}
+              <CommandList
+                label="Descrições salvas"
+                hidden={itemName ? !itemResults.length : !matchingItems.length}
+              >
+                {!itemName && !!matchingItems.length && (
+                  <CommandGroup heading="Mais usados">
+                    {itemChoices(matchingItems.slice(0, itemQuickPickLimit))}
+                  </CommandGroup>
+                )}
+                {!!itemResults.length && (
+                  <CommandGroup heading="Todos os itens">{itemChoices(itemResults)}</CommandGroup>
+                )}
               </CommandList>
             </Command>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="ghost" onClick={() => move('form')}>
-                Voltar
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setItemId(null);
-                  setDescription(search.trim());
-                  move('form');
-                }}
-              >
-                Usar descrição
-              </Button>
-              {itemName && (!exactItem || exactItem.archived_at) && (
-                <Button
-                  disabled={!online || busy || search.trim().length > 40}
-                  onClick={() =>
-                    void run(async () => {
-                      const fields = 'id,category_id,name,default_amount_cents,archived_at';
-                      const write = exactItem
-                        ? client
-                            .from('category_items')
-                            .update({ archived_at: null })
-                            .eq('wallet_id', wallet.id)
-                            .eq('category_id', categoryId)
-                            .eq('id', exactItem.id)
-                        : client.from('category_items').insert({
-                            wallet_id: wallet.id,
-                            category_id: categoryId,
-                            name: search.trim(),
-                          });
-                      const saved = checked(await write.select(fields).single<CategoryItem>());
-                      setItems((list) => [...list.filter((item) => item.id !== saved.id), saved]);
-                      selectItem(saved);
-                      onSaved();
-                    })
-                  }
-                >
-                  {exactItem ? 'Restaurar e usar' : 'Salvar para reutilizar'}
-                </Button>
-              )}
-            </div>
+            <Button variant="ghost" disabled={busy} onClick={() => move('form')}>
+              Voltar
+            </Button>
           </div>
         )}
         {step === 'duplicate' && (

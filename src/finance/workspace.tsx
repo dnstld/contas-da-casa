@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CurrentProfile } from '@/profile/currentProfile';
 import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
-import { readTransactions, readWalletData, readWallets } from './data';
+import { readItemUsage, readTransactions, readWalletData, readWallets } from './data';
 import { FinanceLoading } from './loading';
 import {
   periodRange,
@@ -102,6 +102,17 @@ export function FinanceWorkspace({
       [activeId, client, start, end],
     ),
   );
+  const itemUsage = useResource(
+    activeId ? `${access.epoch}:${activeId}` : null,
+    online,
+    useCallback(
+      (signal) =>
+        activeId
+          ? readItemUsage(client, activeId, signal)
+          : Promise.reject(new Error('Nenhuma carteira selecionada.')),
+      [activeId, client],
+    ),
+  );
   const opener = useRef<HTMLElement | null>(null);
   const [draft, setDraft] = useState<{
     wallet: Wallet;
@@ -169,10 +180,11 @@ export function FinanceWorkspace({
   function refreshAll() {
     details.retry();
     transactions.retry();
+    itemUsage.poll();
   }
 
   return (
-    <div className="finance-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
+    <div className="finance-shell flex h-dvh min-h-0 flex-col overflow-clip bg-background">
       <FinanceNavbar view={view} onNavigate={navigate} onAdd={() => edit()} canAdd={!!ready} />
       <FinanceFilters
         view={view}
@@ -189,6 +201,7 @@ export function FinanceWorkspace({
       <main
         className="finance-column flex min-h-0 flex-1 flex-col pt-4"
         aria-label={viewLabels[view]}
+        data-view={view}
       >
         {view === 'transactions' && ready && (
           <Totals
@@ -198,57 +211,61 @@ export function FinanceWorkspace({
           />
         )}
         {view === 'transactions' && (loadingWallets || loadingRecords) && <TotalsSkeleton />}
-        <div className="finance-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {view === 'settings' ? (
-            account
-          ) : view === 'wallets' ? (
-            <>
-              {unavailable && (!online || list.error || !list.data) && unavailable}
-              <Wallets
-                wallets={online ? wallets : []}
-                activeId={activeId}
-                userId={userId}
-                client={client}
-                online={online && !!list.data}
-                change={updateWallets}
-              />
-            </>
-          ) : (
-            (unavailable ??
-            (ready &&
-              (view === 'transactions' ? (
-                transactions.data!.length > 0 ? (
-                  <TransactionList
-                    rows={transactions.data!}
-                    categories={details.data!.categories}
-                    currency={active.currency}
-                    members={members!}
-                    showMembers={active.memberIds.length > 1}
-                    showDayTotals
-                    onEdit={edit}
-                  />
-                ) : (
-                  <FinanceState
-                    title="Nenhuma transação no período"
-                    description="Registre uma transação ou escolha outro período."
-                    action={{ label: 'Nova transação', run: () => edit() }}
-                  />
-                )
-              ) : (
-                <Categories
-                  key={active.id}
-                  categories={details.data!.categories}
-                  wallet={active}
-                  client={client}
-                  online={online}
+        {view === 'account' ? (
+          account
+        ) : view === 'wallets' ? (
+          <>
+            {unavailable && (!online || list.error || !list.data) && unavailable}
+            <Wallets
+              wallets={online ? wallets : []}
+              activeId={activeId}
+              userId={userId}
+              client={client}
+              online={online && !!list.data}
+              change={updateWallets}
+            />
+          </>
+        ) : (
+          (unavailable ??
+          (ready &&
+            (view === 'transactions' ? (
+              transactions.data!.length > 0 ? (
+                <TransactionList
                   rows={transactions.data!}
+                  categories={details.data!.categories}
+                  currency={active.currency}
                   members={members!}
-                  period={period}
-                  onChange={refreshAll}
+                  showMembers={active.memberIds.length > 1}
+                  showDayTotals
+                  onEdit={edit}
                 />
-              ))))
-          )}
-        </div>
+              ) : (
+                <FinanceState
+                  title="Nenhuma transação no período"
+                  description="Registre uma transação ou escolha outro período."
+                  action={{
+                    label: 'Nova transação',
+                    run: () => edit(),
+                    className: 'hidden md:flex',
+                  }}
+                />
+              )
+            ) : (
+              <Categories
+                key={active.id}
+                categories={details.data!.categories}
+                items={details.data!.items}
+                wallet={active}
+                client={client}
+                online={online}
+                accountIsCurrent={accountIsCurrent}
+                rows={transactions.data!}
+                members={members!}
+                period={period}
+                onChange={refreshAll}
+              />
+            ))))
+        )}
       </main>
       {visibleDraft && (
         <TransactionForm
@@ -266,6 +283,7 @@ export function FinanceWorkspace({
           accountIsCurrent={accountIsCurrent}
           client={client}
           rankedRows={visibleDraft.rows}
+          itemUsage={itemUsage.data}
           close={closeDraft}
           onSaved={refreshAll}
           onMembershipChanged={revalidateAccess}

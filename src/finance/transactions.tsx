@@ -1,6 +1,13 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemSeparator,
+  ItemTitle,
+} from '@/components/ui/item';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   dayLabel,
@@ -13,7 +20,6 @@ import {
   type Transaction,
 } from './model';
 
-const transactionCardContent = 'flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left';
 const totalsRow = 'mb-2 grid shrink-0 grid-cols-2 gap-x-3 border-b pb-2';
 const totalLabel = 'text-xs text-muted-foreground';
 const totalAmount = 'text-xl font-bold tabular-nums wrap-anywhere';
@@ -95,7 +101,7 @@ export function TransactionList({
   }
   const byMember = new Map(members.map((member) => [member.user_id, member]));
   return (
-    <div>
+    <div className="finance-scroll">
       {[...days].map(([date, { transactions, expenses }]) => (
         <section key={date} aria-label={dayLabel(date)} className="space-y-1 py-3">
           <h2 className="flex flex-wrap items-baseline gap-x-3 text-sm font-bold text-muted-foreground">
@@ -107,8 +113,8 @@ export function TransactionList({
               </span>
             )}
           </h2>
-          <ul className="space-y-2">
-            {transactions.map((item) => {
+          <ItemGroup>
+            {transactions.map((item, index) => {
               const category = byCategory.get(item.category_id);
               const income = category?.type === 'income';
               const beneficiary = item.on_behalf_of || item.created_by;
@@ -129,27 +135,23 @@ export function TransactionList({
                   : '';
               const content = (
                 <>
-                  <Avatar aria-hidden="true" className="size-9">
-                    {subject?.avatar_url && (
-                      <AvatarImage src={subject.avatar_url} alt="" referrerPolicy="no-referrer" />
-                    )}
-                    <AvatarFallback>{initials(subject?.display_name)}</AvatarFallback>
-                  </Avatar>
-                  <span className="min-w-0 flex-1 text-left">
-                    <span className="block break-words text-sm font-bold">
+                  <ItemMedia>
+                    <Avatar aria-hidden="true" className="size-9">
+                      {subject?.avatar_url && (
+                        <AvatarImage src={subject.avatar_url} alt="" referrerPolicy="no-referrer" />
+                      )}
+                      <AvatarFallback>{initials(subject?.display_name)}</AvatarFallback>
+                    </Avatar>
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle className="font-bold">
                       {category?.name ?? 'Categoria indisponível'}
-                    </span>
-                    {item.description && (
-                      <span className="block break-words text-sm text-muted-foreground">
-                        {item.description}
-                      </span>
-                    )}
+                    </ItemTitle>
+                    {item.description && <ItemDescription>{item.description}</ItemDescription>}
                     {attribution && (
-                      <span className="block break-words text-xs text-muted-foreground">
-                        {attribution}
-                      </span>
+                      <ItemDescription className="text-xs">{attribution}</ItemDescription>
                     )}
-                  </span>
+                  </ItemContent>
                   <span
                     className={`shrink-0 text-sm font-bold whitespace-nowrap tabular-nums ${income ? 'text-positive' : ''}`}
                   >
@@ -160,23 +162,24 @@ export function TransactionList({
               );
               return (
                 <li key={item.id}>
-                  <Card className="py-0">
+                  {index > 0 && <ItemSeparator />}
+                  <Item size="sm" className="min-h-11 w-full" asChild={!!onEdit}>
                     {onEdit ? (
-                      <Button
+                      <button
+                        type="button"
                         onClick={() => onEdit(item)}
-                        variant="ghost"
-                        className={`${transactionCardContent} h-auto justify-start rounded-xl whitespace-normal`}
+                        className="hover:bg-accent/50"
                       >
                         {content}
-                      </Button>
+                      </button>
                     ) : (
-                      <div className={transactionCardContent}>{content}</div>
+                      content
                     )}
-                  </Card>
+                  </Item>
                 </li>
               );
             })}
-          </ul>
+          </ItemGroup>
         </section>
       ))}
     </div>
