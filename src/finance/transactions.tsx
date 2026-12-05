@@ -11,8 +11,10 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   dayLabel,
+  memberInitials,
   memberName,
   money,
+  periodTotals,
   summarize,
   type Category,
   type Currency,
@@ -24,15 +26,6 @@ const totalsRow = 'mb-2 grid shrink-0 grid-cols-2 gap-x-3 border-b pb-2';
 const totalLabel = 'text-xs text-muted-foreground';
 const totalAmount = 'text-xl font-bold tabular-nums wrap-anywhere';
 
-function initials(name?: string | null) {
-  const words = (name ?? '').trim().split(/\s+/);
-  const first = words[0];
-  if (!first) return '?';
-  return (
-    words.length === 1 ? first.slice(0, 2) : first[0] + words[words.length - 1][0]
-  ).toUpperCase();
-}
-
 export function Totals({
   rows,
   categories,
@@ -42,9 +35,7 @@ export function Totals({
   categories: Category[];
   currency: Currency;
 }) {
-  const summary = summarize(rows);
-  const totals = { expense: 0, income: 0 };
-  for (const category of categories) totals[category.type] += summary.get(category.id)?.amount ?? 0;
+  const totals = periodTotals(summarize(rows), categories);
   return (
     <dl className={totalsRow}>
       <div>
@@ -140,7 +131,7 @@ export function TransactionList({
                       {subject?.avatar_url && (
                         <AvatarImage src={subject.avatar_url} alt="" referrerPolicy="no-referrer" />
                       )}
-                      <AvatarFallback>{initials(subject?.display_name)}</AvatarFallback>
+                      <AvatarFallback>{memberInitials(subject?.display_name)}</AvatarFallback>
                     </Avatar>
                   </ItemMedia>
                   <ItemContent>

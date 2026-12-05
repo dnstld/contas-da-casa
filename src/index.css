@@ -96,26 +96,21 @@
 }
 
 .finance-shell {
-  --finance-width: 100%;
   --finance-padding: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
   --finance-bottom-inset: max(1rem, env(safe-area-inset-bottom));
   --finance-floating-add-size: 3.5rem;
   font-family: Lato, system-ui, sans-serif;
 }
 
-@media (min-width: 1280px) {
-  .finance-shell {
-    --finance-width: calc(100% / 3);
-  }
-}
-
 .finance-column {
-  width: var(--finance-width);
+  width: 100%;
+  max-width: 48rem;
   margin-inline: auto;
   padding-inline: var(--finance-padding);
 }
 
 .finance-header {
+  margin-bottom: 0.75rem;
   padding-top: max(0.75rem, env(safe-area-inset-top));
   padding-inline: var(--finance-padding);
 }
@@ -136,7 +131,7 @@
 }
 
 @media (width < 48rem) {
-  .finance-column[data-view='transactions'] .finance-scroll {
+  .finance-column:is([data-view='transactions'], [data-view='overview']) .finance-scroll {
     padding-bottom: calc(var(--finance-bottom-inset) + var(--finance-floating-add-size) + 0.5rem);
   }
 }

@@ -3,7 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CurrentProfile } from '@/profile/currentProfile';
 import { FinanceFilters, FinanceNavbar } from './chrome';
 import { Categories } from './categories';
-import { readItemUsage, readTransactions, readWalletData, readWallets } from './data';
+import {
+  readCashFlowHistory,
+  readItemUsage,
+  readTransactions,
+  readWalletData,
+  readWallets,
+} from './data';
 import { FinanceLoading } from './loading';
 import {
   periodRange,
@@ -13,6 +19,7 @@ import {
   type View,
   type Wallet,
 } from './model';
+import { FinanceOverview } from './overview';
 import { FinanceState, LoadError } from './state';
 import { TransactionForm } from './transaction-form';
 import { Totals, TotalsSkeleton, TransactionList } from './transactions';
@@ -67,7 +74,8 @@ export function FinanceWorkspace({
   }, [online, revalidateAccess, pollAccess]);
   const wallets = list.data ?? [];
   const active = wallets.find((wallet) => wallet.id === selected) ?? wallets[0];
-  const { start, end } = periodRange(period);
+  const range = periodRange(period);
+  const { start, end } = range;
   const activeId = active?.id;
   const details = useResource(
     activeId ? `${access.epoch}:${activeId}:${active?.memberIds.join(',')}` : null,
@@ -100,6 +108,17 @@ export function FinanceWorkspace({
           ? readTransactions(client, activeId, { start, end }, signal)
           : Promise.reject(new Error('Nenhuma carteira selecionada.')),
       [activeId, client, start, end],
+    ),
+  );
+  const history = useResource(
+    activeId && view === 'overview' ? `${access.epoch}:${activeId}` : null,
+    online,
+    useCallback(
+      (signal) =>
+        activeId
+          ? readCashFlowHistory(client, activeId, signal)
+          : Promise.reject(new Error('Nenhuma carteira selecionada.')),
+      [activeId, client],
     ),
   );
   const itemUsage = useResource(
@@ -136,8 +155,15 @@ export function FinanceWorkspace({
   }
 
   function navigate(next: View) {
-    if (view !== 'transactions' && next === 'transactions') setPeriod('month');
+    if (next === 'transactions' && view !== 'transactions' && view !== 'overview') {
+      setPeriod('month');
+    }
     setView(next);
+  }
+
+  function selectWallet(id: string) {
+    setDraft(undefined);
+    setSelected(id);
   }
 
   function updateWallets(id?: string) {
@@ -180,6 +206,7 @@ export function FinanceWorkspace({
   function refreshAll() {
     details.retry();
     transactions.retry();
+    history.poll();
     itemUsage.poll();
   }
 
@@ -190,10 +217,7 @@ export function FinanceWorkspace({
         view={view}
         wallets={wallets}
         active={active}
-        onWallet={(id) => {
-          setDraft(undefined);
-          setSelected(id);
-        }}
+        onWallet={selectWallet}
         period={period}
         onPeriod={setPeriod}
         firstYear={details.data?.firstYear ?? new Date().getFullYear()}
@@ -203,6 +227,7 @@ export function FinanceWorkspace({
         aria-label={viewLabels[view]}
         data-view={view}
       >
+        {view === 'overview' && <h1 className="mb-3 shrink-0 text-2xl font-bold">Visão geral</h1>}
         {view === 'transactions' && ready && (
           <Totals
             rows={transactions.data!}
@@ -214,17 +239,34 @@ export function FinanceWorkspace({
         {view === 'account' ? (
           account
         ) : view === 'wallets' ? (
-          <>
-            {unavailable && (!online || list.error || !list.data) && unavailable}
-            <Wallets
-              wallets={online ? wallets : []}
-              activeId={activeId}
-              userId={userId}
-              client={client}
-              online={online && !!list.data}
-              change={updateWallets}
+          <Wallets
+            wallets={online ? wallets : []}
+            activeId={activeId}
+            activeMembers={members}
+            userId={userId}
+            client={client}
+            online={online && !!list.data}
+            status={!online || list.error || !list.data ? unavailable : null}
+            onSelect={selectWallet}
+            change={updateWallets}
+          />
+        ) : view === 'overview' ? (
+          online && active && details.data ? (
+            <FinanceOverview
+              key={active.id}
+              rows={transactions.data}
+              categories={details.data.categories}
+              currency={active.currency}
+              range={range}
+              history={history.data}
+              periodError={
+                transactions.error ? <LoadError retry={transactions.retry} /> : undefined
+              }
+              historyError={history.error ? <LoadError retry={history.retry} /> : undefined}
             />
-          </>
+          ) : (
+            unavailable
+          )
         ) : (
           (unavailable ??
           (ready &&

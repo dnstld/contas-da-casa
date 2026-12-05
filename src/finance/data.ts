@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { safeAvatarUrl } from '@/lib/avatarUrl';
-import type { Category, CategoryItem, Member, Transaction, Wallet } from './model';
+import type { CashFlowEntry, Category, CategoryItem, Member, Transaction, Wallet } from './model';
 
 type Result<T> = { data: T | null; error: unknown };
 
@@ -42,6 +42,21 @@ export async function readWallets(client: SupabaseClient, userId: string, signal
   }));
 }
 
+export async function readWalletMembers(
+  client: SupabaseClient,
+  walletId: string,
+  signal: AbortSignal,
+) {
+  const { data, error } = await client
+    .rpc('list_web_wallet_members', { p_wallet_id: walletId })
+    .abortSignal(signal);
+  if (error || !Array.isArray(data)) throw error || new Error('Participantes indisponíveis.');
+  return (data as Member[]).map((member) => ({
+    ...member,
+    avatar_url: safeAvatarUrl(member.avatar_url),
+  }));
+}
+
 export function readWalletData(client: SupabaseClient, walletId: string, signal: AbortSignal) {
   return Promise.all([
     allRows((from, to) =>
@@ -64,16 +79,7 @@ export function readWalletData(client: SupabaseClient, walletId: string, signal:
         .abortSignal(signal)
         .returns<CategoryItem[]>(),
     ),
-    client
-      .rpc('list_web_wallet_members', { p_wallet_id: walletId })
-      .abortSignal(signal)
-      .then(({ data, error }) => {
-        if (error || !Array.isArray(data)) throw error || new Error('Participantes indisponíveis.');
-        return (data as Member[]).map((member) => ({
-          ...member,
-          avatar_url: safeAvatarUrl(member.avatar_url),
-        }));
-      }),
+    readWalletMembers(client, walletId, signal),
     client
       .from('transactions')
       .select('occurred_at')
@@ -133,6 +139,20 @@ export async function saveCategoryItem(
 
 const transactionColumns =
   'id,category_id,category_item_id,description,occurred_at,amount_cents,created_by,on_behalf_of,updated_by';
+
+export function readCashFlowHistory(client: SupabaseClient, walletId: string, signal: AbortSignal) {
+  return allRows((from, to) =>
+    client
+      .from('transactions')
+      .select('occurred_at,category_id,amount_cents')
+      .eq('wallet_id', walletId)
+      .eq('status', 'completed')
+      .order('id')
+      .range(from, to)
+      .abortSignal(signal)
+      .returns<CashFlowEntry[]>(),
+  );
+}
 
 export function readTransactions(
   client: SupabaseClient,

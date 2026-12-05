@@ -6,6 +6,7 @@ export type ItemRecurrence = (typeof itemRecurrences)[number];
 export const itemNameLimit = 40;
 export const transactionDescriptionLimit = 50;
 export const viewLabels = {
+  overview: 'Visão geral',
   transactions: 'Transações',
   categories: 'Categorias',
   wallets: 'Carteiras',
@@ -48,6 +49,8 @@ export interface Transaction {
   on_behalf_of: string | null;
   updated_by: string | null;
 }
+
+export type CashFlowEntry = Pick<Transaction, 'occurred_at' | 'category_id' | 'amount_cents'>;
 
 export interface Member {
   user_id: string;
@@ -140,6 +143,21 @@ export function summarize(transactions: Transaction[]) {
   return summary;
 }
 
+export function periodTotals(summary: ReturnType<typeof summarize>, categories: Category[]) {
+  const totals = { expense: 0, income: 0 };
+  for (const category of categories) totals[category.type] += summary.get(category.id)?.amount ?? 0;
+  return totals;
+}
+
 export function memberName(member?: Member) {
   return member?.display_name || member?.email || 'Pessoa indisponível';
+}
+
+export function memberInitials(name?: string | null) {
+  const words = (name ?? '').trim().split(/\s+/);
+  const first = words[0];
+  if (!first) return '?';
+  return (
+    words.length === 1 ? first.slice(0, 2) : first[0] + words[words.length - 1][0]
+  ).toUpperCase();
 }
