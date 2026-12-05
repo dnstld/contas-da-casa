@@ -270,7 +270,8 @@ function WalletMemberIndicator({
 
   return (
     <AvatarGroupIndicator avatars={avatars}>
-      <strong className="font-medium text-foreground">{memberIds.length}</strong> pessoas
+      <strong className="font-medium text-foreground">{memberIds.length}</strong>{' '}
+      {memberIds.length === 1 ? 'pessoa' : 'pessoas'}
     </AvatarGroupIndicator>
   );
 }
@@ -320,7 +321,7 @@ export function Wallets({
           <ul role="list" className="grid gap-3 md:grid-cols-2">
             {wallets.map((wallet) => {
               const isActive = wallet.id === activeId;
-              const isShared = wallet.memberIds.length > 1;
+              const hasMembers = wallet.memberIds.length > 0;
               return (
                 <li
                   key={wallet.id}
@@ -370,9 +371,9 @@ export function Wallets({
                         }
                       />
                     </CardHeader>
-                    {(isShared || !isActive) && (
+                    {(hasMembers || !isActive) && (
                       <CardFooter className="mt-auto flex-wrap gap-2 p-0">
-                        {isShared && (
+                        {hasMembers && (
                           <WalletMemberIndicator
                             wallet={wallet}
                             isActive={isActive}
