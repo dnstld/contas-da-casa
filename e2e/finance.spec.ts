@@ -730,8 +730,9 @@ test('keeps totals and controls fixed while transaction rows scroll on phone and
   expect(expenses!.y).toBe(income!.y);
   expect(expenses!.x).toBeLessThan(income!.x);
   expect((await totals.boundingBox())!.height).toBeLessThan(60);
-  const chooser = page.getByRole('button', { name: /Selecionar período/ });
-  const wallet = page.getByRole('combobox', { name: 'Carteira ativa' });
+  const filters = page.getByRole('group', { name: 'Filtros' });
+  const chooser = filters.getByRole('button', { name: /Selecionar período/ });
+  const wallet = filters.getByRole('combobox', { name: 'Carteira ativa' });
   expect((await wallet.boundingBox())!.width).toBeCloseTo((await chooser.boundingBox())!.width);
   const navbar = page.getByRole('banner');
   const floatingAdd = navbar.getByRole('button', { name: 'Nova transação', exact: true });

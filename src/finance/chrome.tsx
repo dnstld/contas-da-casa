@@ -2,6 +2,7 @@ import { ContasMark } from '@/components/ContasMark';
 import { useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
+  ChevronDown,
   LayoutDashboard,
   Menu,
   Plus,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
@@ -19,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
   SheetClose,
@@ -68,12 +71,15 @@ function PeriodPicker({
     >
       <PopoverTrigger asChild>
         <Button
-          variant="outline"
-          className="min-h-11 w-full min-w-0"
+          variant="ghost"
+          className="min-h-11 w-full min-w-0 justify-between has-[>svg]:px-2 sm:has-[>svg]:px-3"
           aria-label={`Selecionar período, ${periodLabel(period)}`}
         >
-          <CalendarDays aria-hidden="true" />
-          <span className="truncate">{periodLabel(period)}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <CalendarDays aria-hidden="true" className="text-muted-foreground" />
+            <span className="truncate">{periodLabel(period)}</span>
+          </span>
+          <ChevronDown aria-hidden="true" className="opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] space-y-4">
@@ -144,24 +150,41 @@ export function FinanceFilters({
 }) {
   if (view === 'account' || (!active && view === 'wallets')) return null;
   return (
-    <div className="finance-column grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 pt-3">
-      {active && (
-        <Select value={active.id} onValueChange={onWallet}>
-          <SelectTrigger className="min-h-11 w-full min-w-0" aria-label="Carteira ativa">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            {wallets.map(({ id, name }) => (
-              <SelectItem key={id} value={id}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      {view !== 'wallets' && (
-        <PeriodPicker period={period} onChange={onPeriod} firstYear={firstYear} />
-      )}
+    <div className="finance-column shrink-0 pt-3">
+      <Card
+        role="group"
+        aria-label="Filtros"
+        className="grid items-center gap-1 p-1 has-[>[data-slot=separator]]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+      >
+        {active && (
+          <Select value={active.id} onValueChange={onWallet}>
+            <SelectTrigger
+              className="min-h-11 w-full min-w-0 border-transparent px-2 font-medium shadow-none hover:bg-accent focus-visible:border-ring sm:px-3 dark:bg-transparent dark:hover:bg-accent"
+              aria-label="Carteira ativa"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <WalletIcon aria-hidden="true" />
+                <span className="truncate">
+                  <SelectValue />
+                </span>
+              </span>
+            </SelectTrigger>
+            <SelectContent position="popper">
+              {wallets.map(({ id, name }) => (
+                <SelectItem key={id} value={id}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {active && view !== 'wallets' && (
+          <Separator orientation="vertical" className="data-[orientation=vertical]:h-6" />
+        )}
+        {view !== 'wallets' && (
+          <PeriodPicker period={period} onChange={onPeriod} firstYear={firstYear} />
+        )}
+      </Card>
     </div>
   );
 }
