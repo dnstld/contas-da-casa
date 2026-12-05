@@ -43,15 +43,26 @@ export function KindTabs({
   onChange,
   noun = false,
   fullWidth = false,
+  variant = 'default',
 }: {
   value: Kind;
   onChange: (value: Kind) => void;
   noun?: boolean;
   fullWidth?: boolean;
+  variant?: 'default' | 'line';
 }) {
   return (
     <Tabs value={value} onValueChange={(value) => onChange(value as Kind)}>
-      <TabsList aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'} fullWidth={fullWidth}>
+      <TabsList
+        aria-label={noun ? 'Tipo de registro' : 'Tipos de categoria'}
+        fullWidth={fullWidth}
+        variant={variant}
+        className={
+          variant === 'line'
+            ? 'border-b p-0 group-data-[orientation=horizontal]/tabs:h-11 [&_[data-slot=tabs-trigger]]:after:-bottom-px'
+            : undefined
+        }
+      >
         <TabsTrigger value="expense">{noun ? 'Despesa' : 'Gastos'}</TabsTrigger>
         <TabsTrigger value="income">{noun ? 'Receita' : 'Entradas'}</TabsTrigger>
       </TabsList>
@@ -203,11 +214,12 @@ export function Categories({
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <KindTabs value={kind} onChange={setKind} />
-        <Button variant="outline" disabled={!online} onClick={() => open('new')}>
-          <Plus /> Nova categoria
+        <h1 className="text-2xl font-bold">Categorias</h1>
+        <Button className="min-h-11" disabled={!online} onClick={() => open('new')}>
+          <Plus aria-hidden="true" /> Nova categoria
         </Button>
       </div>
+      <KindTabs value={kind} onChange={setKind} fullWidth variant="line" />
       {categories.some((category) => category.type === kind && category.archived_at) && (
         <Button
           variant="ghost"
@@ -332,7 +344,7 @@ export function Categories({
           {editing && (
             <CategoryForm
               category={editing === 'new' ? undefined : editing}
-              type="expense"
+              type={kind}
               wallet={wallet}
               client={client}
               online={online}

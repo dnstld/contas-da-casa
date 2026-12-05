@@ -148,7 +148,7 @@ export function FinanceFilters({
   onPeriod: (period: Period) => void;
   firstYear: number;
 }) {
-  if (view === 'account' || (!active && view === 'wallets')) return null;
+  if (view === 'account' || view === 'wallets') return null;
   return (
     <div className="finance-column shrink-0 pt-3">
       <Card
@@ -178,12 +178,8 @@ export function FinanceFilters({
             </SelectContent>
           </Select>
         )}
-        {active && view !== 'wallets' && (
-          <Separator orientation="vertical" className="data-[orientation=vertical]:h-6" />
-        )}
-        {view !== 'wallets' && (
-          <PeriodPicker period={period} onChange={onPeriod} firstYear={firstYear} />
-        )}
+        {active && <Separator orientation="vertical" className="data-[orientation=vertical]:h-6" />}
+        <PeriodPicker period={period} onChange={onPeriod} firstYear={firstYear} />
       </Card>
     </div>
   );

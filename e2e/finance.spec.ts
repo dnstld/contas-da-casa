@@ -390,7 +390,11 @@ test('deletes an existing personal wallet only while the caller is its sole memb
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
   await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
-  await expect(page.getByText('Carteira ativa', { exact: true })).toBeVisible();
+  const wallets = page.getByRole('main', { name: 'Carteiras' });
+  const activeBadge = wallets.getByText('Carteira ativa', { exact: true });
+  const family = wallets.getByRole('listitem').filter({ hasText: 'Família' });
+  await expect(family.getByText('Carteira ativa')).toBeVisible();
+  await expect(wallets.getByRole('combobox', { name: 'Carteira ativa' })).toHaveCount(0);
   const editFamily = page.getByRole('button', { name: 'Editar Família' });
   await editFamily.click();
   const editor = page.getByRole('dialog', { name: 'Editar carteira' });
@@ -405,14 +409,24 @@ test('deletes an existing personal wallet only while the caller is its sole memb
   await inactive.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Editar Viagem de férias' })).toBeVisible();
   await expect(editor).toBeHidden();
-  await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Família');
+  await expect(family.getByText('Carteira ativa')).toBeVisible();
+  const trip = wallets.getByRole('listitem').filter({ hasText: 'Viagem de férias' });
+  await trip.getByRole('button', { name: 'Usar carteira Viagem de férias' }).click();
+  await expect(trip.getByText('Carteira ativa')).toBeVisible();
+  await expect(trip).toBeFocused();
+  await page.getByRole('button', { name: 'Contas da casa' }).click();
+  await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText(
+    'Viagem de férias',
+  );
+  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
   await page.getByRole('button', { name: 'Nova carteira' }).click();
   await expect(page.getByRole('dialog', { name: 'Nova carteira' })).toHaveCSS('bottom', '0px');
   const creation = page.getByRole('form', { name: 'Criar carteira' });
   await expect(creation.getByRole('combobox', { name: 'Moeda' })).toHaveText('BRL');
   await creation.getByLabel('Nome da carteira').fill('Poupança');
   await creation.getByRole('button', { name: 'Criar carteira' }).click();
-  await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Poupança');
+  const savings = wallets.getByRole('listitem').filter({ hasText: 'Poupança' });
+  await expect(savings.getByText('Carteira ativa')).toBeVisible();
   await page.getByRole('button', { name: 'Editar Poupança' }).click();
   const newWallet = page.getByRole('form', { name: 'Gerenciar Poupança' });
   await expect(newWallet.getByLabel('Moeda')).toHaveAttribute('readonly', '');
@@ -433,7 +447,8 @@ test('deletes an existing personal wallet only while the caller is its sole memb
 
   wallet.memberIds.pop();
   await confirm.click();
-  await expect(page.getByRole('combobox', { name: 'Carteira ativa' })).toHaveText('Poupança');
+  await expect(savings.getByText('Carteira ativa')).toBeVisible();
+  await expect(activeBadge).toHaveCount(1);
   await expect(preferences).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Editar Viagem de férias' })).toHaveCount(0);
   expect(auth.finance.wallets).toHaveLength(3);
@@ -446,9 +461,14 @@ test('creates and edits categories in bottom sheets on a phone', async ({ page }
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
   await page.getByRole('button', { name: 'Abrir menu principal' }).click();
   await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  await page.getByRole('tab', { name: 'Entradas' }).click();
   await page.getByRole('button', { name: 'Nova categoria' }).click();
   const create = page.getByRole('dialog', { name: 'Nova categoria' });
   await expect(create).toHaveCSS('bottom', '0px');
+  await expect(create.getByRole('tab', { name: 'Receita' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await create.getByLabel('Nome da categoria').fill('Educação');
   await create.getByRole('button', { name: 'Criar categoria' }).click();
   const editButton = page.getByRole('button', { name: 'Editar Educação' });

@@ -29,6 +29,28 @@ export function FinanceLoading({ message, view }: { message: string; view: View 
     );
   }
 
+  if (view === 'wallets') {
+    return (
+      <LoadingStatus message={message} className="shrink-0 rounded-xl border bg-card">
+        <ItemGroup aria-hidden="true">
+          {[0, 1, 2].map((row) => (
+            <li key={row}>
+              {row > 0 && <ItemSeparator />}
+              <Item className="min-h-15 gap-3 px-3 py-2 sm:px-4">
+                <Skeleton className="hidden size-5 shrink-0 sm:block" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Skeleton className="h-4 w-24 max-w-full" />
+                  <Skeleton className="h-3 w-8" />
+                </div>
+                <Skeleton className="size-8 shrink-0" />
+              </Item>
+            </li>
+          ))}
+        </ItemGroup>
+      </LoadingStatus>
+    );
+  }
+
   const isCategories = view === 'categories';
   return (
     <LoadingStatus

@@ -161,6 +161,11 @@ export function FinanceWorkspace({
     setView(next);
   }
 
+  function selectWallet(id: string) {
+    setDraft(undefined);
+    setSelected(id);
+  }
+
   function updateWallets(id?: string) {
     if (id) setSelected(id);
     list.retry();
@@ -212,10 +217,7 @@ export function FinanceWorkspace({
         view={view}
         wallets={wallets}
         active={active}
-        onWallet={(id) => {
-          setDraft(undefined);
-          setSelected(id);
-        }}
+        onWallet={selectWallet}
         period={period}
         onPeriod={setPeriod}
         firstYear={details.data?.firstYear ?? new Date().getFullYear()}
@@ -237,17 +239,16 @@ export function FinanceWorkspace({
         {view === 'account' ? (
           account
         ) : view === 'wallets' ? (
-          <>
-            {unavailable && (!online || list.error || !list.data) && unavailable}
-            <Wallets
-              wallets={online ? wallets : []}
-              activeId={activeId}
-              userId={userId}
-              client={client}
-              online={online && !!list.data}
-              change={updateWallets}
-            />
-          </>
+          <Wallets
+            wallets={online ? wallets : []}
+            activeId={activeId}
+            userId={userId}
+            client={client}
+            online={online && !!list.data}
+            status={!online || list.error || !list.data ? unavailable : null}
+            onSelect={selectWallet}
+            change={updateWallets}
+          />
         ) : view === 'overview' ? (
           online && active && details.data ? (
             <FinanceOverview
