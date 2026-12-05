@@ -13,6 +13,7 @@ import {
   dayLabel,
   memberName,
   money,
+  periodTotals,
   summarize,
   type Category,
   type Currency,
@@ -42,9 +43,7 @@ export function Totals({
   categories: Category[];
   currency: Currency;
 }) {
-  const summary = summarize(rows);
-  const totals = { expense: 0, income: 0 };
-  for (const category of categories) totals[category.type] += summary.get(category.id)?.amount ?? 0;
+  const totals = periodTotals(summarize(rows), categories);
   return (
     <dl className={totalsRow}>
       <div>

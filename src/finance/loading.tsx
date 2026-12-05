@@ -2,8 +2,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Item, ItemGroup, ItemSeparator } from '@/components/ui/item';
 import { LoadingStatus, Skeleton } from '@/components/ui/skeleton';
 import type { View } from './model';
+import { OverviewLoading } from './overview';
 
 export function FinanceLoading({ message, view }: { message: string; view: View }) {
+  if (view === 'overview') return <OverviewLoading message={message} />;
   if (view === 'transactions') {
     return (
       <LoadingStatus message={message} className="finance-scroll space-y-1 pt-3">

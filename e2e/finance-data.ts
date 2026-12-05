@@ -190,6 +190,21 @@ export function financeFixture() {
       }
       case '/rest/v1/transactions': {
         if (method === 'GET') {
+          if (url.searchParams.get('select') === 'occurred_at,category_id,amount_cents') {
+            const offset = Number(url.searchParams.get('offset') ?? 0);
+            const limit = Number(url.searchParams.get('limit') ?? 500);
+            return json(
+              rows
+                .filter((row) => row.wallet_id === walletId)
+                .sort((a, b) => a.id.localeCompare(b.id))
+                .slice(offset, offset + limit)
+                .map(({ occurred_at, category_id, amount_cents }) => ({
+                  occurred_at,
+                  category_id,
+                  amount_cents,
+                })),
+            );
+          }
           if (url.searchParams.get('select') === 'category_item_id') {
             const offset = Number(url.searchParams.get('offset') ?? 0);
             const limit = Number(url.searchParams.get('limit') ?? 500);

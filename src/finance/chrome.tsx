@@ -1,6 +1,15 @@
 import { ContasMark } from '@/components/ContasMark';
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Menu, Plus, Shapes, UserRound, Wallet as WalletIcon, X } from 'lucide-react';
+import {
+  CalendarDays,
+  LayoutDashboard,
+  Menu,
+  Plus,
+  Shapes,
+  UserRound,
+  Wallet as WalletIcon,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -158,6 +167,7 @@ export function FinanceFilters({
 }
 
 const links = [
+  { id: 'overview', Icon: LayoutDashboard },
   { id: 'categories', Icon: Shapes },
   { id: 'wallets', Icon: WalletIcon },
   { id: 'account', Icon: UserRound },
@@ -186,6 +196,7 @@ export function FinanceNavbar({
   const brand = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
   const addOnClose = useRef(false);
+  const showAdd = view === 'transactions' || view === 'overview';
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 48rem)');
     function closeOnDesktop(event: MediaQueryListEvent) {
@@ -226,7 +237,7 @@ export function FinanceNavbar({
         <nav aria-label="Menu principal" className="hidden items-center gap-1 md:flex">
           {pages}
         </nav>
-        {view === 'transactions' && (
+        {showAdd && (
           <div className="hidden md:block">
             <AddTransactionButton disabled={!canAdd} onClick={onAdd} />
           </div>
@@ -271,7 +282,7 @@ export function FinanceNavbar({
             <nav aria-label="Menu principal" className="grid gap-1">
               {pages}
             </nav>
-            {view === 'transactions' && (
+            {showAdd && (
               <AddTransactionButton
                 disabled={!canAdd}
                 onClick={() => {
@@ -283,7 +294,7 @@ export function FinanceNavbar({
           </SheetContent>
         </Sheet>
       </div>
-      {view === 'transactions' && (
+      {showAdd && (
         <Button
           type="button"
           size="icon"
