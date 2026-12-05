@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { List, Pencil, Plus, Tags } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, List, Pencil, Plus, Tags } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import {
   Dialog,
   DialogClose,
@@ -237,85 +238,109 @@ export function Categories({
           description="Crie uma categoria para organizar suas transações."
         />
       ) : (
-        <div className="finance-scroll grid grid-cols-2 gap-3">
+        <div className="finance-scroll grid gap-3 sm:grid-cols-2">
           {ordered.map((category) => {
             const total = activity.get(category.id);
             const count = total?.count ?? 0;
+            const isIncome = category.type === 'income';
             return (
-              <Card className="min-w-0 py-4" key={category.id}>
-                <CardContent className="flex h-full flex-col gap-2">
-                  <h2 className="min-w-0 font-bold break-words">{category.name}</h2>
-                  <p className="text-sm font-bold tabular-nums">
+              <Card className="min-w-0 gap-3 p-3 sm:p-4" key={category.id}>
+                <CardHeader className="flex items-start gap-3 p-0">
+                  <span
+                    className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                      isIncome
+                        ? 'bg-positive-surface/50 text-positive'
+                        : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {isIncome ? (
+                      <ArrowDownLeft aria-hidden="true" className="size-4" />
+                    ) : (
+                      <ArrowUpRight aria-hidden="true" className="size-4" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-semibold wrap-anywhere">{category.name}</h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="text-xs text-muted-foreground">
+                        {count === 1 ? '1 transação' : `${count} transações`}
+                      </p>
+                      {category.archived_at && <Badge variant="outline">Arquivada</Badge>}
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <p
+                    className={`text-xl font-semibold wrap-anywhere tabular-nums ${isIncome ? 'text-positive' : ''}`}
+                  >
                     {money(total?.amount ?? 0, wallet.currency)}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {count === 1 ? '1 transação' : `${count} transações`}
-                    {category.archived_at ? ' · Arquivada' : ''}
-                  </p>
-                  <div className="mt-auto flex flex-wrap justify-between gap-1">
-                    <Button
-                      size="icon-sm"
-                      variant="outline"
-                      aria-label={`Editar ${category.name}`}
-                      onClick={() => open(category)}
-                      disabled={!online}
-                    >
-                      <Pencil />
-                    </Button>
+                </CardContent>
+                <CardFooter className="mt-auto flex-wrap gap-1 border-t p-0 pt-2">
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11"
+                        aria-label={`Ver transações de ${category.name}`}
+                      >
+                        <List aria-hidden="true" /> Transações
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent showCloseButton={false} className="flex max-h-[85dvh] flex-col">
+                      <DialogHeader className="shrink-0">
+                        <DialogTitle>{category.name}</DialogTitle>
+                        <DialogDescription>{periodLabel(period)}</DialogDescription>
+                      </DialogHeader>
+                      {count ? (
+                        <TransactionList
+                          rows={rows.filter((row) => row.category_id === category.id)}
+                          categories={categories}
+                          currency={wallet.currency}
+                          members={members}
+                          showMembers={wallet.memberIds.length > 1}
+                        />
+                      ) : (
+                        <FinanceState
+                          title="Nenhuma transação no período"
+                          description="Escolha outro período para ver mais registros."
+                        />
+                      )}
+                      <DialogClose asChild>
+                        <Button variant="outline" className="shrink-0">
+                          Fechar
+                        </Button>
+                      </DialogClose>
+                    </DialogContent>
+                  </Dialog>
+                  <div className="ml-auto flex items-center gap-1">
                     {!category.archived_at && (
                       <Button
-                        size="icon-sm"
-                        variant="outline"
+                        size="icon"
+                        variant="ghost"
+                        className="size-11 text-muted-foreground"
                         aria-label={`Gerenciar itens de ${category.name}`}
                         onClick={(event) => {
                           opener.current = event.currentTarget;
                           setManaging(category);
                         }}
                       >
-                        <Tags />
+                        <Tags aria-hidden="true" />
                       </Button>
                     )}
-                    <Dialog>
-                      <DialogTrigger asChild>
-                        <Button
-                          size="icon-sm"
-                          variant="outline"
-                          aria-label={`Ver transações de ${category.name}`}
-                        >
-                          <List />
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent
-                        showCloseButton={false}
-                        className="flex max-h-[85dvh] flex-col"
-                      >
-                        <DialogHeader className="shrink-0">
-                          <DialogTitle>{category.name}</DialogTitle>
-                          <DialogDescription>{periodLabel(period)}</DialogDescription>
-                        </DialogHeader>
-                        {count ? (
-                          <TransactionList
-                            rows={rows.filter((row) => row.category_id === category.id)}
-                            categories={categories}
-                            currency={wallet.currency}
-                            members={members}
-                            showMembers={wallet.memberIds.length > 1}
-                          />
-                        ) : (
-                          <FinanceState
-                            title="Nenhuma transação no período"
-                            description="Escolha outro período para ver mais registros."
-                          />
-                        )}
-                        <DialogClose asChild>
-                          <Button variant="outline" className="shrink-0">
-                            Fechar
-                          </Button>
-                        </DialogClose>
-                      </DialogContent>
-                    </Dialog>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-11 text-muted-foreground"
+                      aria-label={`Editar ${category.name}`}
+                      onClick={() => open(category)}
+                      disabled={!online}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </Button>
                   </div>
-                </CardContent>
+                </CardFooter>
               </Card>
             );
           })}

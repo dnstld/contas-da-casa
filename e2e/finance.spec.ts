@@ -58,6 +58,7 @@ test('reviews periods and category activity using the same wallet and date range
   await page.getByRole('button', { name: 'Categorias', exact: true }).click();
   await expect(chooser).toHaveText('Hoje');
   const modalButton = page.getByRole('button', { name: 'Ver transações de Mercado' });
+  await expect(modalButton).toHaveText('Transações');
   await modalButton.click();
   await expect(page.getByRole('dialog').getByText('Feira')).toBeVisible();
   await page.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -966,9 +967,14 @@ test('renames, archives and restores a category from its own card', async ({ pag
   await page.getByRole('button', { name: 'Arquivar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Supermercado' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Mostrar arquivadas' }).click();
+  await expect(page.getByText('Arquivada', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gerenciar itens de Supermercado' })).toHaveCount(
+    0,
+  );
   await page.getByRole('button', { name: 'Editar Supermercado' }).click();
   await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Supermercado' })).toBeVisible();
+  await expect(page.getByText('Arquivada', { exact: true })).toHaveCount(0);
   expect(
     auth.finance.categories.find((category) => category.name === 'Supermercado')?.archived_at,
   ).toBeNull();
