@@ -110,6 +110,7 @@
 }
 
 .finance-header {
+  margin-bottom: 0.75rem;
   padding-top: max(0.75rem, env(safe-area-inset-top));
   padding-inline: var(--finance-padding);
 }
