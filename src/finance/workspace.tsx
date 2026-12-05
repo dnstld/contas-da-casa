@@ -242,6 +242,7 @@ export function FinanceWorkspace({
           <Wallets
             wallets={online ? wallets : []}
             activeId={activeId}
+            activeMembers={members}
             userId={userId}
             client={client}
             online={online && !!list.data}

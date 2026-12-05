@@ -152,3 +152,12 @@ export function periodTotals(summary: ReturnType<typeof summarize>, categories: 
 export function memberName(member?: Member) {
   return member?.display_name || member?.email || 'Pessoa indisponível';
 }
+
+export function memberInitials(name?: string | null) {
+  const words = (name ?? '').trim().split(/\s+/);
+  const first = words[0];
+  if (!first) return '?';
+  return (
+    words.length === 1 ? first.slice(0, 2) : first[0] + words[words.length - 1][0]
+  ).toUpperCase();
+}

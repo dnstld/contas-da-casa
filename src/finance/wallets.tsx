@@ -1,6 +1,14 @@
-import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
+import AvatarGroupIndicator from '@/components/shadcn-studio/avatar/avatar-21';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -13,8 +21,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardFooter, CardHeader } from '@/components/ui/card';
 import { Form, SelectField, TextField } from '@/components/ui/form';
-import { Item, ItemGroup } from '@/components/ui/item';
 import {
   Sheet,
   SheetContent,
@@ -23,9 +31,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import { checked } from './data';
-import { currencies, type Currency, type Wallet } from './model';
+import { checked, readWalletMembers } from './data';
+import { currencies, memberInitials, type Currency, type Member, type Wallet } from './model';
 import { FinanceState } from './state';
+import { useResource } from './use-resource';
 
 type WalletEditorProps = {
   wallet?: Wallet;
@@ -229,9 +238,47 @@ function WalletForm({
   );
 }
 
+function WalletMemberIndicator({
+  wallet,
+  isActive,
+  activeMembers,
+  client,
+  online,
+}: {
+  wallet: Wallet;
+  isActive: boolean;
+  activeMembers?: Member[];
+  client: SupabaseClient;
+  online: boolean;
+}) {
+  const { id, memberIds } = wallet;
+  const { data } = useResource(
+    isActive ? null : `${id}:${memberIds.join(',')}`,
+    online,
+    useCallback((signal) => readWalletMembers(client, id, signal), [client, id]),
+    { fresh: true, timeout: 10_000 },
+  );
+  const avatars = ((isActive ? activeMembers : data) ?? [])
+    .filter((member) => memberIds.includes(member.user_id))
+    .slice(0, 4)
+    .map((member) => ({
+      id: member.user_id,
+      name: member.display_name?.trim() || 'Participante',
+      src: member.avatar_url ?? undefined,
+      fallback: memberInitials(member.display_name),
+    }));
+
+  return (
+    <AvatarGroupIndicator avatars={avatars}>
+      <strong className="font-medium text-foreground">{memberIds.length}</strong> pessoas
+    </AvatarGroupIndicator>
+  );
+}
+
 export function Wallets({
   wallets,
   activeId,
+  activeMembers,
   userId,
   client,
   online,
@@ -241,6 +288,7 @@ export function Wallets({
 }: {
   wallets: Wallet[];
   activeId?: string;
+  activeMembers?: Member[];
   userId: string;
   client: SupabaseClient;
   online: boolean;
@@ -269,77 +317,93 @@ export function Wallets({
       {status}
       {wallets.length > 0 && (
         <div className="finance-scroll">
-          <ItemGroup className="overflow-hidden rounded-xl border bg-card">
+          <ul role="list" className="grid gap-3 md:grid-cols-2">
             {wallets.map((wallet) => {
               const isActive = wallet.id === activeId;
+              const isShared = wallet.memberIds.length > 1;
               return (
-                <Item
+                <li
                   key={wallet.id}
-                  asChild
-                  variant={isActive ? 'muted' : 'default'}
-                  className="gap-1 rounded-none border-x-0 border-t-0 border-border px-3 py-2 last:border-b-0 sm:gap-3 sm:px-4"
+                  tabIndex={-1}
+                  className="min-w-0 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
-                  <li tabIndex={-1}>
-                    <WalletIcon
-                      aria-hidden="true"
-                      className="hidden size-5 shrink-0 text-muted-foreground sm:block"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <h2 className="font-semibold wrap-anywhere">{wallet.name}</h2>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-xs text-muted-foreground">{wallet.currency}</span>
-                        {isActive && <Badge variant="secondary">Carteira ativa</Badge>}
+                  <Card
+                    className={`h-full gap-3 p-3 sm:p-4 ${isActive ? 'border-positive/40 bg-positive-surface/20' : ''}`}
+                  >
+                    <CardHeader className="flex items-start gap-3 p-0">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                        <WalletIcon aria-hidden="true" className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="font-semibold wrap-anywhere">{wallet.name}</h2>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-xs text-muted-foreground">{wallet.currency}</span>
+                          {isActive && <Badge variant="secondary">Carteira ativa</Badge>}
+                        </div>
                       </div>
-                    </div>
-                    {!isActive && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 px-2"
-                        aria-label={`Usar carteira ${wallet.name}`}
-                        disabled={!online}
-                        onClick={(event) => {
-                          const row = event.currentTarget.closest('li');
-                          onSelect(wallet.id);
-                          requestAnimationFrame(() => row?.focus());
+                      <WalletEditor
+                        wallet={wallet}
+                        online={online}
+                        onSave={async (name) => {
+                          checked(
+                            await client
+                              .from('wallets')
+                              .update({ name })
+                              .eq('id', wallet.id)
+                              .select('id')
+                              .single(),
+                          );
+                          change();
                         }}
-                      >
-                        Usar carteira
-                      </Button>
+                        onDelete={
+                          wallet.memberIds.length === 1 && wallet.memberIds[0] === userId
+                            ? async () => {
+                                checked(
+                                  await client.rpc('delete_web_personal_wallet', {
+                                    p_wallet_id: wallet.id,
+                                    p_expected_actor: userId,
+                                  }),
+                                );
+                                change();
+                              }
+                            : undefined
+                        }
+                      />
+                    </CardHeader>
+                    {(isShared || !isActive) && (
+                      <CardFooter className="mt-auto flex-wrap gap-2 p-0">
+                        {isShared && (
+                          <WalletMemberIndicator
+                            wallet={wallet}
+                            isActive={isActive}
+                            activeMembers={isActive ? activeMembers : undefined}
+                            client={client}
+                            online={online}
+                          />
+                        )}
+                        {!isActive && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="ml-auto min-h-11"
+                            aria-label={`Usar carteira ${wallet.name}`}
+                            disabled={!online}
+                            onClick={(event) => {
+                              const card = event.currentTarget.closest('li');
+                              onSelect(wallet.id);
+                              requestAnimationFrame(() => card?.focus());
+                            }}
+                          >
+                            Usar carteira
+                          </Button>
+                        )}
+                      </CardFooter>
                     )}
-                    <WalletEditor
-                      wallet={wallet}
-                      online={online}
-                      onSave={async (name) => {
-                        checked(
-                          await client
-                            .from('wallets')
-                            .update({ name })
-                            .eq('id', wallet.id)
-                            .select('id')
-                            .single(),
-                        );
-                        change();
-                      }}
-                      onDelete={
-                        wallet.memberIds.length === 1 && wallet.memberIds[0] === userId
-                          ? async () => {
-                              checked(
-                                await client.rpc('delete_web_personal_wallet', {
-                                  p_wallet_id: wallet.id,
-                                  p_expected_actor: userId,
-                                }),
-                              );
-                              change();
-                            }
-                          : undefined
-                      }
-                    />
-                  </li>
-                </Item>
+                  </Card>
+                </li>
               );
             })}
-          </ItemGroup>
+          </ul>
         </div>
       )}
       {!status && wallets.length === 0 && (

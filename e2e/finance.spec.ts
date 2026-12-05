@@ -383,6 +383,46 @@ test('preserves a transaction draft through item autofill, a failed save, and du
   expect(auth.finance.rows.filter((row) => row.amount_cents === 4200)).toHaveLength(2);
 });
 
+test('lays out wallet cards responsively and shows each shared wallet’s member avatars', async ({
+  page,
+  auth,
+}) => {
+  auth.finance.wallets[1].memberIds.push(thirdMember);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Abrir menu principal' }).click();
+  await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+
+  const wallets = page.getByRole('main', { name: 'Carteiras' });
+  const family = wallets.getByRole('listitem').filter({ hasText: 'Família' });
+  const trip = wallets.getByRole('listitem').filter({ hasText: 'Viagem' });
+  const europe = wallets.getByRole('listitem').filter({ hasText: 'Europa' });
+  await expect(family.getByText('2 pessoas')).toBeVisible();
+  await expect(family.getByRole('img', { name: 'Ana' })).toHaveAttribute(
+    'src',
+    'https://images.example.test/avatar.png',
+  );
+  await expect(trip.getByText('2 pessoas')).toBeVisible();
+  await expect(trip.getByRole('img', { name: 'Bruno' })).toHaveText('BR');
+  await expect(trip.getByRole('img', { name: 'Ana' })).toHaveCount(0);
+  await expect(trip.getByRole('button', { name: 'Usar carteira Viagem' })).toBeVisible();
+  await expect(europe.locator('[data-slot="avatar-group"]')).toHaveCount(0);
+  expect(await wallets.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+  const [familyMobile, tripMobile] = await Promise.all([family.boundingBox(), trip.boundingBox()]);
+  expect(tripMobile!.x).toBe(familyMobile!.x);
+  expect(tripMobile!.y).toBeGreaterThan(familyMobile!.y + familyMobile!.height);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const [familyDesktop, tripDesktop] = await Promise.all([
+    family.boundingBox(),
+    trip.boundingBox(),
+  ]);
+  expect(tripDesktop!.y).toBe(familyDesktop!.y);
+  expect(tripDesktop!.x).toBeGreaterThan(familyDesktop!.x + familyDesktop!.width);
+});
+
 test('deletes an existing personal wallet only while the caller is its sole member', async ({
   page,
   auth,

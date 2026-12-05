@@ -42,6 +42,21 @@ export async function readWallets(client: SupabaseClient, userId: string, signal
   }));
 }
 
+export async function readWalletMembers(
+  client: SupabaseClient,
+  walletId: string,
+  signal: AbortSignal,
+) {
+  const { data, error } = await client
+    .rpc('list_web_wallet_members', { p_wallet_id: walletId })
+    .abortSignal(signal);
+  if (error || !Array.isArray(data)) throw error || new Error('Participantes indisponíveis.');
+  return (data as Member[]).map((member) => ({
+    ...member,
+    avatar_url: safeAvatarUrl(member.avatar_url),
+  }));
+}
+
 export function readWalletData(client: SupabaseClient, walletId: string, signal: AbortSignal) {
   return Promise.all([
     allRows((from, to) =>
@@ -64,16 +79,7 @@ export function readWalletData(client: SupabaseClient, walletId: string, signal:
         .abortSignal(signal)
         .returns<CategoryItem[]>(),
     ),
-    client
-      .rpc('list_web_wallet_members', { p_wallet_id: walletId })
-      .abortSignal(signal)
-      .then(({ data, error }) => {
-        if (error || !Array.isArray(data)) throw error || new Error('Participantes indisponíveis.');
-        return (data as Member[]).map((member) => ({
-          ...member,
-          avatar_url: safeAvatarUrl(member.avatar_url),
-        }));
-      }),
+    readWalletMembers(client, walletId, signal),
     client
       .from('transactions')
       .select('occurred_at')
