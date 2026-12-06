@@ -1,6 +1,6 @@
 export function staticPath(path: string): boolean {
   return (
-    /^\/assets\/[\w.-]+-[\w-]{8,}\.(js|css)$/.test(path) ||
+    /^\/assets\/[\w.-]+-[\w-]{8,}\.(js|css|woff2)$/.test(path) ||
     [
       '/',
       '/manifest.webmanifest',

@@ -359,6 +359,17 @@ test('the production worker never persists the online current-user profile or fi
     await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(1);
     expect(profileReads).toBe(1);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          await document.fonts.ready;
+          return [...document.fonts]
+            .filter((face) => face.family === 'Lato' && face.status === 'loaded')
+            .map((face) => face.weight)
+            .sort();
+        }),
+      )
+      .toEqual(['400', '700']);
     await page.reload();
     await page.getByRole('button', { name: 'Conta', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(1);
@@ -389,6 +400,17 @@ test('the production worker never persists the online current-user profile or fi
     ).toBeVisible();
     await page.getByRole('button', { name: 'Conta', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          await document.fonts.ready;
+          return [...document.fonts]
+            .filter((face) => face.family === 'Lato' && face.status === 'loaded')
+            .map((face) => face.weight)
+            .sort();
+        }),
+      )
+      .toEqual(['400', '700']);
     await expect(page.getByText('person@example.test')).toBeVisible();
     expect(profileReads).toBe(2);
     const offlineInventory = await inventory(page);

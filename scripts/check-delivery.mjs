@@ -72,7 +72,7 @@ for (const [label, branch, outDir] of [
   ]
     .map((match) => match[1])
     .sort();
-  const assets = files.filter((path) => /^assets\/.+-[\w-]{8,}\.(js|css)$/.test(path));
+  const assets = files.filter((path) => /^assets\/.+-[\w-]{8,}\.(js|css|woff2)$/.test(path));
   assert.deepEqual(immutablePaths, assets.map((path) => `/${path}`).sort());
   assert(!headers.includes('__SUPABASE_ORIGIN__'));
   assert(headers.includes(`connect-src 'self' ${SYNTHETIC_ENV.VITE_SUPABASE_URL};`));

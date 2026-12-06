@@ -83,14 +83,14 @@
 
 @font-face {
   font-family: Lato;
-  src: url('./assets/lato-regular.ttf?inline') format('truetype');
+  src: url('./assets/lato-regular.woff2') format('woff2');
   font-display: swap;
   font-weight: 400;
 }
 
 @font-face {
   font-family: Lato;
-  src: url('./assets/lato-bold.ttf?inline') format('truetype');
+  src: url('./assets/lato-bold.woff2') format('woff2');
   font-display: swap;
   font-weight: 700;
 }
