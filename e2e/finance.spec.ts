@@ -75,6 +75,13 @@ test('a saved edit updates the transaction total, category activity and annual h
   page,
   auth,
 }) => {
+  let historyRequests = 0;
+  const isHistory = (url: URL) =>
+    url.pathname === '/rest/v1/transactions' &&
+    url.searchParams.get('select') === 'occurred_at,category_id,amount_cents';
+  page.on('request', (request) => {
+    if (isHistory(new URL(request.url()))) historyRequests++;
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
@@ -85,6 +92,10 @@ test('a saved edit updates the transaction total, category activity and annual h
   await annualChart.focus();
   await annualChart.press('ArrowRight');
   await expect(annual.getByText('R$ 12,00', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Contas da casa', exact: true }).click();
+  await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await expect(annualChart).toBeVisible();
+  expect(historyRequests).toBe(1);
 
   await page.getByRole('button', { name: 'Contas da casa', exact: true }).click();
   const transactions = page.getByRole('main', { name: 'Transações' });
@@ -105,9 +116,7 @@ test('a saved edit updates the transaction total, category activity and annual h
 
   const releaseHistory = Promise.withResolvers<void>();
   await page.route(
-    (url) =>
-      url.pathname === '/rest/v1/transactions' &&
-      url.searchParams.get('select') === 'occurred_at,category_id,amount_cents',
+    isHistory,
     async (route) => {
       await releaseHistory.promise;
       await auth.finance.handle(route);
@@ -125,6 +134,7 @@ test('a saved edit updates the transaction total, category activity and annual h
   await annualChart.focus();
   await annualChart.press('ArrowRight');
   await expect(annual.getByText('R$ 23,45', { exact: true })).toBeVisible();
+  expect(historyRequests).toBe(2);
 });
 
 test('overview shows the selected period and the selected wallet’s complete annual history', async ({
@@ -800,6 +810,15 @@ test('ranks saved suggestions across periods and keeps one-off descriptions unli
   page,
   auth,
 }) => {
+  let rankingRequests = 0;
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname.endsWith('/transactions') &&
+      url.searchParams.get('select') === 'category_item_id'
+    )
+      rankingRequests++;
+  });
   const [groceries] = auth.finance.items;
   for (const [index, name] of ['Almoço', 'Bebidas', 'Doces', 'Frutas', 'Verduras'].entries()) {
     auth.finance.items.push({ ...groceries, id: `item-${index}`, name });
@@ -813,9 +832,11 @@ test('ranks saved suggestions across periods and keeps one-off descriptions unli
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar com o Google' }).click();
   await page.getByRole('button', { name: 'Nova transação', exact: true }).click();
+  expect(rankingRequests).toBe(0);
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('button', { name: 'Mercado', exact: true }).click();
   await expect(sheet.getByRole('button', { name: 'Verduras' })).toBeVisible();
+  expect(rankingRequests).toBe(1);
   await expect(sheet.getByRole('button', { name: 'Frutas' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Adicionar descrição' }).click();
   await expect(
@@ -903,6 +924,38 @@ test('manages a category suggestion and restores it from the transaction picker'
   await sheet.getByRole('button', { name: 'Confirmar exclusão' }).click();
   await expect(saved).toHaveCount(0);
   expect(auth.finance.items.some((item) => item.name === 'Feira semanal')).toBe(false);
+});
+
+test('reveals more transaction rows on demand and keeps the full day total', async ({
+  page,
+  auth,
+}) => {
+  const [expense] = auth.finance.rows;
+  auth.finance.rows.push(
+    ...Array.from({ length: 120 }, (_, index) => ({
+      ...expense,
+      id: `batch-${index}`,
+      description: `Compra ${index}`,
+      amount_cents: 100,
+    })),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  const main = page.getByRole('main', { name: 'Transações' });
+  const firstBatch = main.getByRole('listitem');
+  await expect(firstBatch).toHaveCount(100);
+  await expect(main.getByRole('heading', { name: /Gastos do dia R\$ 132,00/ })).toBeVisible();
+  const more = main.getByRole('button', { name: 'Mostrar mais transações' });
+  await more.focus();
+  await more.press('Enter');
+  await expect(firstBatch).toHaveCount(122);
+  const revealed = firstBatch.nth(100).getByRole('button');
+  await expect(revealed).toBeFocused();
+  await revealed.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Editar transação' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(revealed).toBeFocused();
+  await expect(more).toHaveCount(0);
 });
 
 test('keeps totals and controls fixed while transaction rows scroll on phone and desktop', async ({

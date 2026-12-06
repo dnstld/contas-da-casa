@@ -36,3 +36,26 @@ it('keeps a confirmed write while discarding an earlier read of the same wallet'
   await act(() => latest.resolve('Revalidated'));
   expect(result.current.data).toBe('Revalidated');
 });
+
+it('reuses a successful read when re-enabled and refetches an invalidated resource', async () => {
+  let reads = 0;
+  const read = async () => ++reads;
+  const { result, rerender } = renderHook(
+    ({ enabled }) => useResource('wallet', true, read, { enabled, fresh: true, reuse: true }),
+    { initialProps: { enabled: false } },
+  );
+  expect(reads).toBe(0);
+  rerender({ enabled: true });
+  await waitFor(() => expect(result.current.data).toBe(1));
+  rerender({ enabled: false });
+  rerender({ enabled: true });
+  expect(reads).toBe(1);
+  expect(result.current.data).toBe(1);
+
+  rerender({ enabled: false });
+  act(() => result.current.retry());
+  expect(reads).toBe(1);
+  expect(result.current.data).toBeUndefined();
+  rerender({ enabled: true });
+  await waitFor(() => expect(result.current.data).toBe(2));
+});

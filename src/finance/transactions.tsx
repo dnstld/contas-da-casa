@@ -1,4 +1,6 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import {
   Item,
   ItemContent,
@@ -25,6 +27,7 @@ import {
 const totalsRow = 'mb-2 grid shrink-0 grid-cols-2 gap-x-3 border-b pb-2';
 const totalLabel = 'text-xs text-muted-foreground';
 const totalAmount = 'text-xl font-bold tabular-nums wrap-anywhere';
+const transactionBatchSize = 100;
 
 export function Totals({
   rows,
@@ -74,7 +77,7 @@ export function TransactionList({
   showDayTotals = false,
   onEdit,
 }: {
-  rows: Transaction[];
+  rows?: Transaction[];
   categories: Category[];
   currency: Currency;
   members: Member[];
@@ -82,18 +85,45 @@ export function TransactionList({
   showDayTotals?: boolean;
   onEdit?: (transaction: Transaction) => void;
 }) {
-  const byCategory = new Map(categories.map((category) => [category.id, category]));
-  const days = new Map<string, { transactions: Transaction[]; expenses: number }>();
-  for (const row of rows) {
-    const day = days.get(row.occurred_at) ?? { transactions: [], expenses: 0 };
-    day.transactions.push(row);
-    if (byCategory.get(row.category_id)?.type === 'expense') day.expenses += row.amount_cents;
-    days.set(row.occurred_at, day);
+  const [limit, setLimit] = useState(transactionBatchSize);
+  const nextRow = useRef<HTMLLIElement>(null);
+  const focusNextBatch = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusNextBatch.current) return;
+    const row = nextRow.current;
+    (row?.querySelector('button') ?? row)?.focus();
+    focusNextBatch.current = false;
+  }, [limit]);
+  const byCategory = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories],
+  );
+  const days = useMemo(() => {
+    const groups = new Map<string, { transactions: Transaction[]; expenses: number }>();
+    for (const row of rows ?? []) {
+      const day = groups.get(row.occurred_at) ?? { transactions: [], expenses: 0 };
+      day.transactions.push(row);
+      if (byCategory.get(row.category_id)?.type === 'expense') day.expenses += row.amount_cents;
+      groups.set(row.occurred_at, day);
+    }
+    return groups;
+  }, [rows, byCategory]);
+  const byMember = useMemo(
+    () => new Map(members.map((member) => [member.user_id, member])),
+    [members],
+  );
+  if (!rows?.length) return null;
+  const visibleDays = [];
+  let visibleRows = 0;
+  for (const [date, { transactions, expenses }] of days) {
+    if (visibleRows >= limit) break;
+    const visible = transactions.slice(0, limit - visibleRows);
+    visibleDays.push({ date, expenses, visible, dayOffset: visibleRows });
+    visibleRows += visible.length;
   }
-  const byMember = new Map(members.map((member) => [member.user_id, member]));
   return (
     <div className="finance-scroll">
-      {[...days].map(([date, { transactions, expenses }]) => (
+      {visibleDays.map(({ date, expenses, visible, dayOffset }) => (
         <section key={date} aria-label={dayLabel(date)} className="space-y-1 py-3">
           <h2 className="flex flex-wrap items-baseline gap-x-3 text-sm font-bold text-muted-foreground">
             {dayLabel(date)}
@@ -105,7 +135,7 @@ export function TransactionList({
             )}
           </h2>
           <ItemGroup>
-            {transactions.map((item, index) => {
+            {visible.map((item, index) => {
               const category = byCategory.get(item.category_id);
               const income = category?.type === 'income';
               const beneficiary = item.on_behalf_of || item.created_by;
@@ -152,7 +182,11 @@ export function TransactionList({
                 </>
               );
               return (
-                <li key={item.id}>
+                <li
+                  key={item.id}
+                  ref={dayOffset + index === limit - transactionBatchSize ? nextRow : undefined}
+                  tabIndex={onEdit ? undefined : -1}
+                >
                   {index > 0 && <ItemSeparator />}
                   <Item size="sm" className="min-h-11 w-full" asChild={!!onEdit}>
                     {onEdit ? (
@@ -173,6 +207,18 @@ export function TransactionList({
           </ItemGroup>
         </section>
       ))}
+      {rows.length > limit && (
+        <Button
+          variant="outline"
+          className="my-3 w-full"
+          onClick={() => {
+            focusNextBatch.current = true;
+            setLimit(limit + transactionBatchSize);
+          }}
+        >
+          Mostrar mais transações
+        </Button>
+      )}
     </div>
   );
 }

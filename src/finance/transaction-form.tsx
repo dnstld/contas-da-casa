@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Check, ChevronRight, Plus, RotateCcw, Save, WifiOff } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -67,6 +67,7 @@ export function TransactionForm({
   client,
   rankedRows,
   itemUsage,
+  onItemUsageNeeded,
   close,
   onSaved,
   onCategorySaved,
@@ -85,6 +86,7 @@ export function TransactionForm({
   client: SupabaseClient;
   rankedRows: Transaction[];
   itemUsage?: ReadonlyMap<string, number>;
+  onItemUsageNeeded: () => void;
   close: () => void;
   onSaved: () => void;
   onCategorySaved: (category: Category) => void;
@@ -132,26 +134,37 @@ export function TransactionForm({
       cancel();
     };
   }, [online, authorized]);
-  const creationId = useRef(crypto.randomUUID());
+  const [creationId] = useState(() => crypto.randomUUID());
   const category = categories.find((value) => value.id === categoryId);
-  const categoryUsage = new Map<string, number>();
-  for (const row of rankedRows) {
-    categoryUsage.set(row.category_id, (categoryUsage.get(row.category_id) ?? 0) + 1);
-  }
-  const matchingCategories = categories
-    .filter((value) => value.type === kind && !value.archived_at)
-    .sort(
-      (a, b) =>
-        (categoryUsage.get(b.id) ?? 0) - (categoryUsage.get(a.id) ?? 0) ||
-        a.name.localeCompare(b.name, 'pt-BR'),
-    );
-  const matchingItems = items
-    .filter((value) => value.category_id === categoryId && !value.archived_at)
-    .sort(
-      (a, b) =>
-        (itemUsage?.get(b.id) ?? 0) - (itemUsage?.get(a.id) ?? 0) ||
-        a.name.localeCompare(b.name, 'pt-BR'),
-    );
+  const categoryUsage = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rankedRows) {
+      counts.set(row.category_id, (counts.get(row.category_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [rankedRows]);
+  const matchingCategories = useMemo(
+    () =>
+      categories
+        .filter((value) => value.type === kind && !value.archived_at)
+        .sort(
+          (a, b) =>
+            (categoryUsage.get(b.id) ?? 0) - (categoryUsage.get(a.id) ?? 0) ||
+            a.name.localeCompare(b.name, 'pt-BR'),
+        ),
+    [categories, kind, categoryUsage],
+  );
+  const matchingItems = useMemo(
+    () =>
+      items
+        .filter((value) => value.category_id === categoryId && !value.archived_at)
+        .sort(
+          (a, b) =>
+            (itemUsage?.get(b.id) ?? 0) - (itemUsage?.get(a.id) ?? 0) ||
+            a.name.localeCompare(b.name, 'pt-BR'),
+        ),
+    [items, categoryId, itemUsage],
+  );
   const query = filterName(search.trim());
   const typedDescription = search.trim();
   const itemName = typedDescription.toLocaleLowerCase('pt-BR');
@@ -160,14 +173,24 @@ export function TransactionForm({
         .filter((value) => value.name.toLocaleLowerCase('pt-BR').includes(itemName))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
     : matchingItems.slice(itemQuickPickLimit);
-  const exactItem = items.find(
-    (value) =>
-      value.category_id === categoryId && value.name.toLocaleLowerCase('pt-BR') === itemName,
-  );
-  const filtered = matchingCategories.filter((value) => filterName(value.name).includes(query));
-  const archived = categories.filter(
-    (value) => value.type === kind && value.archived_at && filterName(value.name).includes(query),
-  );
+  const exactItem =
+    step === 'item'
+      ? items.find(
+          (value) =>
+            value.category_id === categoryId && value.name.toLocaleLowerCase('pt-BR') === itemName,
+        )
+      : undefined;
+  const filtered =
+    step === 'category'
+      ? matchingCategories.filter((value) => filterName(value.name).includes(query))
+      : [];
+  const archived =
+    step === 'category'
+      ? categories.filter(
+          (value) =>
+            value.type === kind && value.archived_at && filterName(value.name).includes(query),
+        )
+      : [];
   const mostUsed = filtered.filter((value) => categoryUsage.has(value.id)).slice(0, 5);
   const rest = filtered.filter((value) => !mostUsed.includes(value));
   const canSave =
@@ -186,6 +209,7 @@ export function TransactionForm({
     setStep(next);
   }
   function selectCategory(value: Category) {
+    onItemUsageNeeded();
     setItemId(null);
     setCategoryId(value.id);
     move('form');
@@ -247,7 +271,7 @@ export function TransactionForm({
       if (!current && !confirmed) {
         const matches = (
           await readDuplicates(client, wallet.id, categoryId, day, amount, signal)
-        ).filter((value) => value.id !== creationId.current);
+        ).filter((value) => value.id !== creationId);
         if (!canWrite(signal)) return;
         if (matches.length) {
           setDuplicates(matches);
@@ -256,7 +280,7 @@ export function TransactionForm({
         }
       }
       if (!canWrite(signal)) return;
-      const transactionId = current?.id ?? creationId.current;
+      const transactionId = current?.id ?? creationId;
       const saved = checked(
         await client
           .rpc('save_web_transaction', {

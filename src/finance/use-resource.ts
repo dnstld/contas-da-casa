@@ -8,13 +8,20 @@ export function useResource<T>(
   key: string | null,
   online: boolean,
   read: (signal: AbortSignal) => Promise<T>,
-  { fresh = false, timeout }: { fresh?: boolean; timeout?: number } = {},
+  {
+    enabled = true,
+    fresh = false,
+    reuse = false,
+    timeout,
+  }: { enabled?: boolean; fresh?: boolean; reuse?: boolean; timeout?: number } = {},
 ) {
   const [state, setState] = useState<{ revision: number; minimum: number; result?: Result<T> }>({
     revision: 0,
     minimum: 0,
   });
   const { revision, minimum, result } = state;
+  const cached =
+    reuse && result?.status === 'ready' && result.key === key && result.revision === revision;
   const retry = useCallback(
     () =>
       setState((state) => ({
@@ -44,7 +51,7 @@ export function useResource<T>(
     [key],
   );
   useEffect(() => {
-    if (!key || !online) return;
+    if (!key || !online || !enabled || cached) return;
     const controller = new AbortController();
     const finish = (result: Result<T>) =>
       setState((state) => (state.revision === revision ? { ...state, result } : state));
@@ -71,7 +78,7 @@ export function useResource<T>(
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [key, online, read, revision, timeout]);
+  }, [key, online, enabled, cached, read, revision, timeout]);
 
   const current =
     result?.key === key && (!fresh || (online && result.revision >= minimum)) ? result : undefined;
