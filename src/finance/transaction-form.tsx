@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Check, ChevronRight, Plus, RotateCcw, Save, WifiOff } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/command';
 import { Field, FieldTitle } from '@/components/ui/field';
 import { FieldButton, Form, FormField } from '@/components/ui/form';
+import { QuickPick } from '@/components/ui/quick-pick';
 import {
   Sheet,
   SheetContent,
@@ -23,7 +24,7 @@ import {
 import { CategoryForm, KindTabs } from './categories';
 import { CurrencyField } from './currency-input';
 import { DateField } from './date-field';
-import { checked, readDuplicates, saveCategoryItem } from './data';
+import { checked, readDuplicates, saveCategory, saveCategoryItem } from './data';
 import {
   dateKey,
   itemNameLimit,
@@ -55,8 +56,8 @@ function filterName(name: string) {
 
 export function TransactionForm({
   current,
-  categories: initialCategories,
-  items: initialItems,
+  categories,
+  items,
   members,
   wallet,
   userId,
@@ -66,8 +67,11 @@ export function TransactionForm({
   client,
   rankedRows,
   itemUsage,
+  onItemUsageNeeded,
   close,
   onSaved,
+  onCategorySaved,
+  onItemSaved,
   onMembershipChanged,
 }: {
   current?: Transaction;
@@ -82,12 +86,15 @@ export function TransactionForm({
   client: SupabaseClient;
   rankedRows: Transaction[];
   itemUsage?: ReadonlyMap<string, number>;
+  onItemUsageNeeded: () => void;
   close: () => void;
   onSaved: () => void;
+  onCategorySaved: (category: Category) => void;
+  onItemSaved: (item: CategoryItem) => void;
   onMembershipChanged: () => void;
 }) {
   const [kind, setKind] = useState<Kind>(
-    initialCategories.find((category) => category.id === current?.category_id)?.type ?? 'expense',
+    categories.find((category) => category.id === current?.category_id)?.type ?? 'expense',
   );
   const [categoryId, setCategoryId] = useState(current?.category_id ?? '');
   const [itemId, setItemId] = useState<string | null>(current?.category_item_id ?? null);
@@ -108,8 +115,6 @@ export function TransactionForm({
     !members.some((member) => member.user_id === current.on_behalf_of);
   const historicalBeneficiary = departedHistoricalBeneficiary && chosenBeneficiary === undefined;
   const [description, setDescription] = useState(current?.description ?? '');
-  const [categories, setCategories] = useState(initialCategories);
-  const [items, setItems] = useState(initialItems);
   const [step, setStep] = useState<Step>('form');
   const sheetTitle = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState('');
@@ -129,26 +134,37 @@ export function TransactionForm({
       cancel();
     };
   }, [online, authorized]);
-  const creationId = useRef(crypto.randomUUID());
+  const [creationId] = useState(() => crypto.randomUUID());
   const category = categories.find((value) => value.id === categoryId);
-  const categoryUsage = new Map<string, number>();
-  for (const row of rankedRows) {
-    categoryUsage.set(row.category_id, (categoryUsage.get(row.category_id) ?? 0) + 1);
-  }
-  const matchingCategories = categories
-    .filter((value) => value.type === kind && !value.archived_at)
-    .sort(
-      (a, b) =>
-        (categoryUsage.get(b.id) ?? 0) - (categoryUsage.get(a.id) ?? 0) ||
-        a.name.localeCompare(b.name, 'pt-BR'),
-    );
-  const matchingItems = items
-    .filter((value) => value.category_id === categoryId && !value.archived_at)
-    .sort(
-      (a, b) =>
-        (itemUsage?.get(b.id) ?? 0) - (itemUsage?.get(a.id) ?? 0) ||
-        a.name.localeCompare(b.name, 'pt-BR'),
-    );
+  const categoryUsage = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rankedRows) {
+      counts.set(row.category_id, (counts.get(row.category_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [rankedRows]);
+  const matchingCategories = useMemo(
+    () =>
+      categories
+        .filter((value) => value.type === kind && !value.archived_at)
+        .sort(
+          (a, b) =>
+            (categoryUsage.get(b.id) ?? 0) - (categoryUsage.get(a.id) ?? 0) ||
+            a.name.localeCompare(b.name, 'pt-BR'),
+        ),
+    [categories, kind, categoryUsage],
+  );
+  const matchingItems = useMemo(
+    () =>
+      items
+        .filter((value) => value.category_id === categoryId && !value.archived_at)
+        .sort(
+          (a, b) =>
+            (itemUsage?.get(b.id) ?? 0) - (itemUsage?.get(a.id) ?? 0) ||
+            a.name.localeCompare(b.name, 'pt-BR'),
+        ),
+    [items, categoryId, itemUsage],
+  );
   const query = filterName(search.trim());
   const typedDescription = search.trim();
   const itemName = typedDescription.toLocaleLowerCase('pt-BR');
@@ -157,14 +173,24 @@ export function TransactionForm({
         .filter((value) => value.name.toLocaleLowerCase('pt-BR').includes(itemName))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
     : matchingItems.slice(itemQuickPickLimit);
-  const exactItem = items.find(
-    (value) =>
-      value.category_id === categoryId && value.name.toLocaleLowerCase('pt-BR') === itemName,
-  );
-  const filtered = matchingCategories.filter((value) => filterName(value.name).includes(query));
-  const archived = categories.filter(
-    (value) => value.type === kind && value.archived_at && filterName(value.name).includes(query),
-  );
+  const exactItem =
+    step === 'item'
+      ? items.find(
+          (value) =>
+            value.category_id === categoryId && value.name.toLocaleLowerCase('pt-BR') === itemName,
+        )
+      : undefined;
+  const filtered =
+    step === 'category'
+      ? matchingCategories.filter((value) => filterName(value.name).includes(query))
+      : [];
+  const archived =
+    step === 'category'
+      ? categories.filter(
+          (value) =>
+            value.type === kind && value.archived_at && filterName(value.name).includes(query),
+        )
+      : [];
   const mostUsed = filtered.filter((value) => categoryUsage.has(value.id)).slice(0, 5);
   const rest = filtered.filter((value) => !mostUsed.includes(value));
   const canSave =
@@ -183,6 +209,7 @@ export function TransactionForm({
     setStep(next);
   }
   function selectCategory(value: Category) {
+    onItemUsageNeeded();
     setItemId(null);
     setCategoryId(value.id);
     move('form');
@@ -204,9 +231,8 @@ export function TransactionForm({
         exactItem?.id,
       );
       if (!canWrite(signal)) return;
-      setItems((list) => [...list.filter((item) => item.id !== saved.id), saved]);
+      onItemSaved(saved);
       selectItem(saved);
-      onSaved();
     });
   }
   function canWrite(signal?: AbortSignal) {
@@ -245,7 +271,7 @@ export function TransactionForm({
       if (!current && !confirmed) {
         const matches = (
           await readDuplicates(client, wallet.id, categoryId, day, amount, signal)
-        ).filter((value) => value.id !== creationId.current);
+        ).filter((value) => value.id !== creationId);
         if (!canWrite(signal)) return;
         if (matches.length) {
           setDuplicates(matches);
@@ -254,7 +280,7 @@ export function TransactionForm({
         }
       }
       if (!canWrite(signal)) return;
-      const transactionId = current?.id ?? creationId.current;
+      const transactionId = current?.id ?? creationId;
       const saved = checked(
         await client
           .rpc('save_web_transaction', {
@@ -384,7 +410,13 @@ export function TransactionForm({
               }}
             />
             <div className="grid grid-cols-2 gap-3">
-              <DateField id="transaction-date" label="Data" value={day} onChange={setDay} />
+              <DateField
+                id="transaction-date"
+                label="Data"
+                value={day}
+                onChange={setDay}
+                showRecentDates={!current}
+              />
               <CurrencyField
                 id="transaction-amount"
                 label="Valor"
@@ -407,29 +439,23 @@ export function TransactionForm({
               </FieldButton>
               <div className="flex flex-wrap gap-2">
                 {matchingCategories.slice(0, 5).map((value) => (
-                  <Button
+                  <QuickPick
                     key={value.id}
-                    type="button"
-                    size="sm"
-                    variant={categoryId === value.id ? 'selected' : 'outline'}
-                    aria-pressed={categoryId === value.id}
+                    selected={categoryId === value.id}
                     onClick={() => selectCategory(value)}
                   >
                     {value.name}
-                  </Button>
+                  </QuickPick>
                 ))}
                 {!matchingCategories.length &&
                   starters[kind].map((value) => (
-                    <Button
-                      type="button"
+                    <QuickPick
                       key={value}
-                      size="sm"
-                      variant="outline"
                       disabled={!online}
                       onClick={() => move('new-category', value)}
                     >
                       {value}
-                    </Button>
+                    </QuickPick>
                   ))}
               </div>
             </FormField>
@@ -453,32 +479,26 @@ export function TransactionForm({
                   aria-labelledby="transaction-beneficiary-label"
                 >
                   {current && (departedHistoricalBeneficiary || unavailableBeneficiary) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
+                    <QuickPick
                       onClick={() => {
                         setBeneficiary(null);
                         setError(null);
                       }}
                     >
                       Remover beneficiário
-                    </Button>
+                    </QuickPick>
                   )}
                   {members.map((value) => (
-                    <Button
-                      type="button"
+                    <QuickPick
                       key={value.user_id}
-                      size="sm"
-                      variant={beneficiary === value.user_id ? 'selected' : 'outline'}
-                      aria-pressed={beneficiary === value.user_id}
+                      selected={beneficiary === value.user_id}
                       onClick={() => {
                         setBeneficiary(value.user_id);
                         setError(null);
                       }}
                     >
                       {value.user_id === userId ? 'Eu' : memberName(value)}
-                    </Button>
+                    </QuickPick>
                   ))}
                 </div>
               </Field>
@@ -497,16 +517,13 @@ export function TransactionForm({
               {!!matchingItems.length && (
                 <div className="flex flex-wrap gap-2">
                   {matchingItems.slice(0, itemQuickPickLimit).map((value) => (
-                    <Button
-                      type="button"
+                    <QuickPick
                       key={value.id}
-                      size="sm"
-                      variant={itemId === value.id ? 'selected' : 'outline'}
-                      aria-pressed={itemId === value.id}
+                      selected={itemId === value.id}
                       onClick={() => selectItem(value)}
                     >
                       {value.name}
-                    </Button>
+                    </QuickPick>
                   ))}
                 </div>
               )}
@@ -545,21 +562,17 @@ export function TransactionForm({
                         value={value.id}
                         disabled={!online || busy}
                         onSelect={() =>
-                          void run(async () => {
-                            const restored = checked(
-                              await client
-                                .from('categories')
-                                .update({ archived_at: null })
-                                .eq('wallet_id', wallet.id)
-                                .eq('id', value.id)
-                                .select('id,name,type,archived_at')
-                                .single<Category>(),
+                          void run(async (signal) => {
+                            const restored = await saveCategory(
+                              client,
+                              wallet.id,
+                              { archived_at: null },
+                              signal,
+                              value.id,
                             );
-                            setCategories((list) =>
-                              list.map((entry) => (entry.id === restored.id ? restored : entry)),
-                            );
+                            if (!canWrite(signal)) return;
+                            onCategorySaved(restored);
                             selectCategory(restored);
-                            onSaved();
                           })
                         }
                       >
@@ -592,9 +605,8 @@ export function TransactionForm({
             online={online}
             onCancel={() => move('category')}
             onSaved={(value) => {
-              setCategories((list) => [...list, value]);
+              onCategorySaved(value);
               selectCategory(value);
-              onSaved();
             }}
           />
         )}

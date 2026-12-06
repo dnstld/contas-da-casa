@@ -164,12 +164,13 @@ function ItemEditor({
 
 export function CategoryItems({
   category,
-  items: initialItems,
+  items,
   wallet,
   client,
   accountIsCurrent,
   onClose,
-  onChange,
+  onSaved,
+  onRemoved,
 }: {
   category: Category;
   items: CategoryItem[];
@@ -177,11 +178,14 @@ export function CategoryItems({
   client: SupabaseClient;
   accountIsCurrent: () => boolean;
   onClose: () => void;
-  onChange: () => void;
+  onSaved: (item: CategoryItem) => void;
+  onRemoved: (id: string) => void;
 }) {
-  const [items, setItems] = useState(initialItems);
   const [segment, setSegment] = useState('active');
-  const [editing, setEditing] = useState<CategoryItem | 'new' | null>(null);
+  const [editing, setEditing] = useState<{ id: string } | 'new' | null>(null);
+  const item =
+    typeof editing === 'object' && editing ? items.find(({ id }) => id === editing.id) : undefined;
+  const showEditor = editing === 'new' || !!item;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const activeWrite = useRef<AbortController | null>(null);
@@ -198,7 +202,7 @@ export function CategoryItems({
   useLayoutEffect(() => {
     title.current?.focus();
   }, [editing]);
-  function edit(value: CategoryItem | 'new' | null) {
+  function edit(value: { id: string } | 'new' | null) {
     setError('');
     setEditing(value);
   }
@@ -237,10 +241,9 @@ export function CategoryItems({
         item?.id,
       );
       if (signal.aborted || !accountIsCurrent()) return;
-      setItems((previous) => [...previous.filter((value) => value.id !== saved.id), saved]);
+      onSaved(saved);
       setSegment(saved.archived_at ? 'archived' : 'active');
       edit(null);
-      onChange();
     });
   }
   function remove(item: CategoryItem) {
@@ -257,9 +260,8 @@ export function CategoryItems({
           .single(),
       );
       if (signal.aborted || !accountIsCurrent()) return;
-      setItems((previous) => previous.filter((value) => value.id !== item.id));
+      onRemoved(item.id);
       edit(null);
-      onChange();
     });
   }
   const visible = items
@@ -267,7 +269,6 @@ export function CategoryItems({
       (item) => item.category_id === category.id && !!item.archived_at === (segment === 'archived'),
     )
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  const item = editing === 'new' ? undefined : (editing ?? undefined);
   return (
     <Sheet
       open
@@ -278,14 +279,10 @@ export function CategoryItems({
       <SheetContent>
         <SheetHeader>
           <SheetTitle ref={title} tabIndex={-1} className="outline-none">
-            {editing === 'new'
-              ? 'Novo item'
-              : editing
-                ? 'Editar item'
-                : `Itens de ${category.name}`}
+            {editing === 'new' ? 'Novo item' : item ? 'Editar item' : `Itens de ${category.name}`}
           </SheetTitle>
           <SheetDescription>
-            {editing ? category.name : 'Gerencie as sugestões de “Para quê?” nesta categoria.'}
+            {showEditor ? category.name : 'Gerencie as sugestões de “Para quê?” nesta categoria.'}
           </SheetDescription>
         </SheetHeader>
         {error && (
@@ -293,7 +290,7 @@ export function CategoryItems({
             {error}
           </p>
         )}
-        {editing ? (
+        {showEditor ? (
           <ItemEditor
             key={item?.id ?? 'new'}
             item={item}
@@ -324,7 +321,7 @@ export function CategoryItems({
                       type="button"
                       variant="ghost"
                       className="h-auto w-full justify-between px-3 py-2 text-left whitespace-normal"
-                      onClick={() => edit(value)}
+                      onClick={() => edit({ id: value.id })}
                     >
                       <span className="min-w-0 break-words">
                         {value.name}

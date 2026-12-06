@@ -1,6 +1,6 @@
+import { lazy, Suspense, type ComponentProps } from 'react';
 import { Shell } from '@/components/Shell';
 import { viewLabels } from '@/finance/model';
-import { FinanceWorkspace } from '@/finance/workspace';
 import { PwaFeedback } from '@/pwa/PwaFeedback';
 import { useTranslation } from 'react-i18next';
 import { CircleAlert, LogOut, UserRound } from 'lucide-react';
@@ -15,6 +15,19 @@ import { Feedback } from './Feedback';
 import { LoginForm, LoginSkeleton } from './LoginForm';
 import { authenticationAllowed } from '@/lib/deployment';
 import { useCurrentProfile } from '@/profile/useCurrentProfile';
+
+const FinanceWorkspace = lazy(() =>
+  import('@/finance/workspace').then(({ FinanceWorkspace }) => ({ default: FinanceWorkspace })),
+);
+
+function Workspace(props: ComponentProps<typeof FinanceWorkspace>) {
+  const { t } = useTranslation();
+  return (
+    <Suspense fallback={<LoginSkeleton message={t(($) => $.auth.loading)} />}>
+      <FinanceWorkspace {...props} />
+    </Suspense>
+  );
+}
 
 export function AuthScreen() {
   const { t } = useTranslation();
@@ -50,7 +63,7 @@ export function AuthScreen() {
     : '?';
   if (user)
     return (
-      <FinanceWorkspace
+      <Workspace
         client={client}
         userId={user.id}
         profile={profile}

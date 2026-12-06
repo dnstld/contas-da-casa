@@ -1,6 +1,7 @@
 export function staticPath(path: string): boolean {
   return (
-    /^\/assets\/[\w.-]+-[\w-]{8,}\.(js|css)$/.test(path) ||
+    // Preview builds precached hashed fonts. Keep their saved inventories readable.
+    /^\/assets\/[\w.-]+-[\w-]{8,}\.(js|css|woff2)$/.test(path) ||
     [
       '/',
       '/manifest.webmanifest',

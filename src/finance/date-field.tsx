@@ -1,13 +1,16 @@
 import { useState } from 'react';
+import { subDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import { CalendarDays } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { FieldButton, FormField } from '@/components/ui/form';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { QuickPick } from '@/components/ui/quick-pick';
 import { dateKey } from './model';
 
 const shortDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 const calendarDateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' });
+const quickPickDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
 export function DateField({
   id,
@@ -15,15 +18,26 @@ export function DateField({
   value,
   onChange,
   disabled,
+  showRecentDates,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (day: string) => void;
   disabled?: boolean;
+  showRecentDates?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const selected = new Date(`${value}T12:00:00`);
+  const today = new Date();
+  const yesterday = subDays(today, 1);
+  const twoDaysAgo = subDays(today, 2);
+
+  function selectDay(day: Date) {
+    onChange(dateKey(day));
+    setOpen(false);
+  }
+
   return (
     <FormField id={id} label={label}>
       <Popover open={open} onOpenChange={setOpen}>
@@ -69,13 +83,20 @@ export function DateField({
             defaultMonth={selected}
             showOutsideDays={false}
             className="p-2 [--cell-size:clamp(2rem,9vw,2.75rem)]"
-            onSelect={(value) => {
-              onChange(dateKey(value));
-              setOpen(false);
-            }}
+            onSelect={selectDay}
           />
         </PopoverContent>
       </Popover>
+      {showRecentDates && (
+        <div className="flex flex-wrap gap-2">
+          <QuickPick selected={value === dateKey(yesterday)} onClick={() => selectDay(yesterday)}>
+            Yesterday
+          </QuickPick>
+          <QuickPick selected={value === dateKey(twoDaysAgo)} onClick={() => selectDay(twoDaysAgo)}>
+            {quickPickDateFormat.format(twoDaysAgo)}
+          </QuickPick>
+        </div>
+      )}
     </FormField>
   );
 }

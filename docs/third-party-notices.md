@@ -31,4 +31,4 @@ SOFTWARE.
 
 ## Contas assets
 
-The workspace uses the approved Contas mark and the Lato Regular and Bold font files from Contas. The [Lato SIL Open Font License](../public/fonts/Lato-OFL.txt) is distributed alongside the fonts.
+The workspace uses the approved Contas mark.
