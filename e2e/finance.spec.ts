@@ -646,6 +646,10 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
   const date = new Date(today);
   date.setDate(today.getDate() === 1 ? 2 : today.getDate() - 1);
   const day = dateKey(date);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const twoDaysAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2);
+  const shortDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
+  const quickPickDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(
@@ -659,12 +663,22 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
     .getByRole('button', { name: 'Nova transação' })
     .click();
   const dateButton = page.getByRole('button', { name: /^Data / });
+  const yesterdayChip = page.getByRole('button', { name: 'Yesterday', exact: true });
+  const olderDateChip = page.getByRole('button', {
+    name: quickPickDate.format(twoDaysAgo),
+    exact: true,
+  });
+  const calendar = page.getByRole('grid');
   const amount = page.getByLabel('Valor');
   const tabs = page.getByRole('tablist', { name: 'Tipo de registro' });
-  const [dateBox, amountBox, tabsBox] = await Promise.all([
+  await expect(calendar).toHaveCount(0);
+  await expect(yesterdayChip).toBeVisible();
+  await expect(olderDateChip).toBeVisible();
+  const [dateBox, amountBox, tabsBox, yesterdayBox] = await Promise.all([
     dateButton.boundingBox(),
     amount.boundingBox(),
     tabs.boundingBox(),
+    yesterdayChip.boundingBox(),
   ]);
   expect(dateBox).toMatchObject({
     y: amountBox?.y,
@@ -673,8 +687,9 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
   });
   expect(dateBox?.x).toBe(tabsBox?.x);
   expect(amountBox!.x + amountBox!.width).toBe(tabsBox!.x + tabsBox!.width);
+  expect(yesterdayBox?.x).toBe(dateBox?.x);
+  expect(yesterdayBox!.y).toBeGreaterThan(dateBox!.y + dateBox!.height);
   await dateButton.click();
-  const calendar = page.getByRole('grid');
   await expect(calendar).toBeVisible();
   await expect(calendar.getByRole('button', { name: /^Hoje, / })).toBeFocused();
   await page.keyboard.press(today.getDate() === 1 ? 'ArrowRight' : 'ArrowLeft');
@@ -682,9 +697,17 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
   await page.keyboard.press('Enter');
   await expect(calendar).toHaveCount(0);
   await expect(dateButton).toBeFocused();
-  await expect(dateButton).toContainText(
-    new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(date),
-  );
+  await expect(dateButton).toContainText(shortDate.format(date));
+
+  await yesterdayChip.click();
+  await expect(dateButton).toContainText(shortDate.format(yesterday));
+  await expect(yesterdayChip).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab');
+  await expect(olderDateChip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(calendar).toHaveCount(0);
+  await expect(olderDateChip).toHaveAttribute('aria-pressed', 'true');
+  await expect(dateButton).toContainText(shortDate.format(twoDaysAgo));
 
   const categoryChip = page.getByRole('button', { name: 'Mercado', exact: true });
   await expect(categoryChip).toHaveAttribute('data-variant', 'outline');
@@ -720,7 +743,7 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(auth.finance.rows.find((row) => row.description === 'Compras')).toMatchObject({
-    occurred_at: day,
+    occurred_at: dateKey(twoDaysAgo),
   });
 });
 

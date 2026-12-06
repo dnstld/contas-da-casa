@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/command';
 import { Field, FieldTitle } from '@/components/ui/field';
 import { FieldButton, Form, FormField } from '@/components/ui/form';
+import { QuickPick } from '@/components/ui/quick-pick';
 import {
   Sheet,
   SheetContent,
@@ -385,7 +386,13 @@ export function TransactionForm({
               }}
             />
             <div className="grid grid-cols-2 gap-3">
-              <DateField id="transaction-date" label="Data" value={day} onChange={setDay} />
+              <DateField
+                id="transaction-date"
+                label="Data"
+                value={day}
+                onChange={setDay}
+                showRecentDates={!current}
+              />
               <CurrencyField
                 id="transaction-amount"
                 label="Valor"
@@ -408,29 +415,23 @@ export function TransactionForm({
               </FieldButton>
               <div className="flex flex-wrap gap-2">
                 {matchingCategories.slice(0, 5).map((value) => (
-                  <Button
+                  <QuickPick
                     key={value.id}
-                    type="button"
-                    size="sm"
-                    variant={categoryId === value.id ? 'selected' : 'outline'}
-                    aria-pressed={categoryId === value.id}
+                    selected={categoryId === value.id}
                     onClick={() => selectCategory(value)}
                   >
                     {value.name}
-                  </Button>
+                  </QuickPick>
                 ))}
                 {!matchingCategories.length &&
                   starters[kind].map((value) => (
-                    <Button
-                      type="button"
+                    <QuickPick
                       key={value}
-                      size="sm"
-                      variant="outline"
                       disabled={!online}
                       onClick={() => move('new-category', value)}
                     >
                       {value}
-                    </Button>
+                    </QuickPick>
                   ))}
               </div>
             </FormField>
@@ -454,32 +455,26 @@ export function TransactionForm({
                   aria-labelledby="transaction-beneficiary-label"
                 >
                   {current && (departedHistoricalBeneficiary || unavailableBeneficiary) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
+                    <QuickPick
                       onClick={() => {
                         setBeneficiary(null);
                         setError(null);
                       }}
                     >
                       Remover beneficiário
-                    </Button>
+                    </QuickPick>
                   )}
                   {members.map((value) => (
-                    <Button
-                      type="button"
+                    <QuickPick
                       key={value.user_id}
-                      size="sm"
-                      variant={beneficiary === value.user_id ? 'selected' : 'outline'}
-                      aria-pressed={beneficiary === value.user_id}
+                      selected={beneficiary === value.user_id}
                       onClick={() => {
                         setBeneficiary(value.user_id);
                         setError(null);
                       }}
                     >
                       {value.user_id === userId ? 'Eu' : memberName(value)}
-                    </Button>
+                    </QuickPick>
                   ))}
                 </div>
               </Field>
@@ -498,16 +493,13 @@ export function TransactionForm({
               {!!matchingItems.length && (
                 <div className="flex flex-wrap gap-2">
                   {matchingItems.slice(0, itemQuickPickLimit).map((value) => (
-                    <Button
-                      type="button"
+                    <QuickPick
                       key={value.id}
-                      size="sm"
-                      variant={itemId === value.id ? 'selected' : 'outline'}
-                      aria-pressed={itemId === value.id}
+                      selected={itemId === value.id}
                       onClick={() => selectItem(value)}
                     >
                       {value.name}
-                    </Button>
+                    </QuickPick>
                   ))}
                 </div>
               )}
