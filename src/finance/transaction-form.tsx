@@ -23,7 +23,7 @@ import {
 import { CategoryForm, KindTabs } from './categories';
 import { CurrencyField } from './currency-input';
 import { DateField } from './date-field';
-import { checked, readDuplicates, saveCategoryItem } from './data';
+import { checked, readDuplicates, saveCategory, saveCategoryItem } from './data';
 import {
   dateKey,
   itemNameLimit,
@@ -55,8 +55,8 @@ function filterName(name: string) {
 
 export function TransactionForm({
   current,
-  categories: initialCategories,
-  items: initialItems,
+  categories,
+  items,
   members,
   wallet,
   userId,
@@ -68,6 +68,8 @@ export function TransactionForm({
   itemUsage,
   close,
   onSaved,
+  onCategorySaved,
+  onItemSaved,
   onMembershipChanged,
 }: {
   current?: Transaction;
@@ -84,10 +86,12 @@ export function TransactionForm({
   itemUsage?: ReadonlyMap<string, number>;
   close: () => void;
   onSaved: () => void;
+  onCategorySaved: (category: Category) => void;
+  onItemSaved: (item: CategoryItem) => void;
   onMembershipChanged: () => void;
 }) {
   const [kind, setKind] = useState<Kind>(
-    initialCategories.find((category) => category.id === current?.category_id)?.type ?? 'expense',
+    categories.find((category) => category.id === current?.category_id)?.type ?? 'expense',
   );
   const [categoryId, setCategoryId] = useState(current?.category_id ?? '');
   const [itemId, setItemId] = useState<string | null>(current?.category_item_id ?? null);
@@ -108,8 +112,6 @@ export function TransactionForm({
     !members.some((member) => member.user_id === current.on_behalf_of);
   const historicalBeneficiary = departedHistoricalBeneficiary && chosenBeneficiary === undefined;
   const [description, setDescription] = useState(current?.description ?? '');
-  const [categories, setCategories] = useState(initialCategories);
-  const [items, setItems] = useState(initialItems);
   const [step, setStep] = useState<Step>('form');
   const sheetTitle = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState('');
@@ -204,9 +206,8 @@ export function TransactionForm({
         exactItem?.id,
       );
       if (!canWrite(signal)) return;
-      setItems((list) => [...list.filter((item) => item.id !== saved.id), saved]);
+      onItemSaved(saved);
       selectItem(saved);
-      onSaved();
     });
   }
   function canWrite(signal?: AbortSignal) {
@@ -545,21 +546,17 @@ export function TransactionForm({
                         value={value.id}
                         disabled={!online || busy}
                         onSelect={() =>
-                          void run(async () => {
-                            const restored = checked(
-                              await client
-                                .from('categories')
-                                .update({ archived_at: null })
-                                .eq('wallet_id', wallet.id)
-                                .eq('id', value.id)
-                                .select('id,name,type,archived_at')
-                                .single<Category>(),
+                          void run(async (signal) => {
+                            const restored = await saveCategory(
+                              client,
+                              wallet.id,
+                              { archived_at: null },
+                              signal,
+                              value.id,
                             );
-                            setCategories((list) =>
-                              list.map((entry) => (entry.id === restored.id ? restored : entry)),
-                            );
+                            if (!canWrite(signal)) return;
+                            onCategorySaved(restored);
                             selectCategory(restored);
-                            onSaved();
                           })
                         }
                       >
@@ -592,9 +589,8 @@ export function TransactionForm({
             online={online}
             onCancel={() => move('category')}
             onSaved={(value) => {
-              setCategories((list) => [...list, value]);
+              onCategorySaved(value);
               selectCategory(value);
-              onSaved();
             }}
           />
         )}

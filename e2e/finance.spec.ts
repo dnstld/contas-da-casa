@@ -71,6 +71,62 @@ test('reviews periods and category activity using the same wallet and date range
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('a saved edit updates the transaction total, category activity and annual history', async ({
+  page,
+  auth,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  const overview = page.getByRole('main', { name: 'Visão geral' });
+  const annual = overview.getByRole('region', { name: 'Histórico anual' });
+  const annualChart = annual.getByRole('application');
+  await annualChart.focus();
+  await annualChart.press('ArrowRight');
+  await expect(annual.getByText('R$ 12,00', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Contas da casa', exact: true }).click();
+  const transactions = page.getByRole('main', { name: 'Transações' });
+  await transactions.getByRole('button', { name: /Mercado Feira/ }).click();
+  await page.getByRole('dialog').getByLabel('Valor').fill('2345');
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(transactions.locator('dl')).toContainText('R$ 23,45');
+
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  const categories = page.getByRole('main', { name: 'Categorias' });
+  await expect(categories.getByText('R$ 23,45', { exact: true })).toBeVisible();
+  await categories.getByRole('button', { name: 'Ver transações de Mercado' }).click();
+  const activity = page.getByRole('dialog', { name: 'Mercado' });
+  await expect(activity.getByRole('listitem').filter({ hasText: 'Feira' })).toContainText(
+    'R$ 23,45',
+  );
+  await activity.getByRole('button', { name: 'Fechar' }).click();
+
+  const releaseHistory = Promise.withResolvers<void>();
+  await page.route(
+    (url) =>
+      url.pathname === '/rest/v1/transactions' &&
+      url.searchParams.get('select') === 'occurred_at,category_id,amount_cents',
+    async (route) => {
+      await releaseHistory.promise;
+      await auth.finance.handle(route);
+    },
+    { times: 1 },
+  );
+  try {
+    await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+    await expect(overview.locator('dl')).toContainText('R$ 23,45');
+    await expect(overview.getByText('Carregando histórico anual…')).toBeAttached();
+    await expect(annualChart).toHaveCount(0);
+  } finally {
+    releaseHistory.resolve();
+  }
+  await annualChart.focus();
+  await annualChart.press('ArrowRight');
+  await expect(annual.getByText('R$ 23,45', { exact: true })).toBeVisible();
+});
+
 test('overview shows the selected period and the selected wallet’s complete annual history', async ({
   page,
   auth,
@@ -410,6 +466,10 @@ test('lays out wallet cards responsively and shows avatars for shared and person
   await expect(trip.getByRole('button', { name: 'Usar carteira Viagem' })).toBeVisible();
   await expect(europe.getByText('1 pessoa', { exact: true })).toBeVisible();
   await expect(europe.getByRole('img', { name: 'Test Person' })).toBeVisible();
+  await expect(europe.getByRole('img', { name: 'Test Person' })).toHaveAttribute(
+    'src',
+    'https://images.example.test/profile.png',
+  );
   expect(await wallets.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 
   const [familyMobile, tripMobile] = await Promise.all([family.boundingBox(), trip.boundingBox()]);
@@ -1148,16 +1208,28 @@ test('updates the roster in an open draft when polling detects a member change',
   await page.getByLabel('Valor').fill('4321');
   await page.getByRole('button', { name: 'Ana', exact: true }).click();
   wallet.memberIds = [owner, thirdMember, 'replacement-member'];
+  auth.finance.categories[0].name = 'Supermercado';
+  auth.finance.items[0].name = 'Compras da semana';
   await page.clock.fastForward(31_000);
   await expect(page.getByText(/O beneficiário selecionado saiu da carteira/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ana', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Outra pessoa', exact: true })).toBeVisible();
   await expect(page.getByLabel('Valor')).toHaveValue('4321');
   await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Selecionar categoria, Supermercado' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar descrição' }).click();
+  await page.getByRole('option', { name: 'Compras da semana', exact: true }).click();
+  await expect(page.getByLabel('Valor')).toHaveValue('4321');
   await page.getByRole('button', { name: 'Bruno', exact: true }).click();
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(auth.finance.rows[0].on_behalf_of).toBe(thirdMember);
+  expect(auth.finance.rows[0]).toMatchObject({
+    on_behalf_of: thirdMember,
+    category_item_id: 'groceries',
+    description: 'Compras da semana',
+  });
 });
 
 test('requires explicit attribution resolution before editing a historical transaction', async ({

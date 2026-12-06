@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { CurrentProfile } from '@/profile/currentProfile';
 import { Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
 import AvatarGroupIndicator from '@/components/shadcn-studio/avatar/avatar-21';
 import {
@@ -32,7 +33,14 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { checked, readWalletMembers } from './data';
-import { currencies, memberInitials, type Currency, type Member, type Wallet } from './model';
+import {
+  currencies,
+  memberInitials,
+  walletMembers,
+  type Currency,
+  type Member,
+  type Wallet,
+} from './model';
 import { FinanceState } from './state';
 import { useResource } from './use-resource';
 
@@ -242,12 +250,14 @@ function WalletMemberIndicator({
   wallet,
   isActive,
   activeMembers,
+  profile,
   client,
   online,
 }: {
   wallet: Wallet;
   isActive: boolean;
   activeMembers?: Member[];
+  profile: CurrentProfile | null;
   client: SupabaseClient;
   online: boolean;
 }) {
@@ -258,15 +268,13 @@ function WalletMemberIndicator({
     useCallback((signal) => readWalletMembers(client, id, signal), [client, id]),
     { fresh: true, timeout: 10_000 },
   );
-  const avatars = ((isActive ? activeMembers : data) ?? [])
-    .filter((member) => memberIds.includes(member.user_id))
-    .slice(0, 4)
-    .map((member) => ({
-      id: member.user_id,
-      name: member.display_name?.trim() || 'Participante',
-      src: member.avatar_url ?? undefined,
-      fallback: memberInitials(member.display_name),
-    }));
+  const members = isActive ? (activeMembers ?? []) : walletMembers(wallet, data ?? [], profile);
+  const avatars = members.slice(0, 4).map((member) => ({
+    id: member.user_id,
+    name: member.display_name?.trim() || 'Participante',
+    src: member.avatar_url ?? undefined,
+    fallback: memberInitials(member.display_name),
+  }));
 
   return (
     <AvatarGroupIndicator avatars={avatars}>
@@ -280,6 +288,7 @@ export function Wallets({
   wallets,
   activeId,
   activeMembers,
+  profile,
   userId,
   client,
   online,
@@ -290,6 +299,7 @@ export function Wallets({
   wallets: Wallet[];
   activeId?: string;
   activeMembers?: Member[];
+  profile: CurrentProfile | null;
   userId: string;
   client: SupabaseClient;
   online: boolean;
@@ -378,6 +388,7 @@ export function Wallets({
                             wallet={wallet}
                             isActive={isActive}
                             activeMembers={isActive ? activeMembers : undefined}
+                            profile={profile}
                             client={client}
                             online={online}
                           />

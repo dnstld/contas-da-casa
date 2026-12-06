@@ -17,3 +17,22 @@ it('ignores a late result after switching wallets, even when the transport deliv
   await act(() => old.resolve('Old wallet'));
   expect(result.current.data).toBe('Next wallet');
 });
+
+it('keeps a confirmed write while discarding an earlier read of the same wallet', async () => {
+  const stale = deferred<string>();
+  const latest = deferred<string>();
+  const reads = [Promise.resolve('Original'), stale.promise, latest.promise];
+  const read = () => reads.shift()!;
+  const { result } = renderHook(() => useResource('wallet', true, read));
+  await waitFor(() => expect(result.current.data).toBe('Original'));
+
+  act(() => result.current.poll());
+  await waitFor(() => expect(reads).toHaveLength(1));
+  act(() => result.current.update(() => 'Saved'));
+  expect(result.current.data).toBe('Saved');
+
+  await act(() => stale.resolve('Original'));
+  expect(result.current.data).toBe('Saved');
+  await act(() => latest.resolve('Revalidated'));
+  expect(result.current.data).toBe('Revalidated');
+});

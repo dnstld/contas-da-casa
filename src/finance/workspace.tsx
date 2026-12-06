@@ -14,6 +14,9 @@ import { FinanceLoading } from './loading';
 import {
   periodRange,
   viewLabels,
+  walletMembers,
+  type Category,
+  type CategoryItem,
   type Period,
   type Transaction,
   type View,
@@ -26,7 +29,9 @@ import { Totals, TotalsSkeleton, TransactionList } from './transactions';
 import { useOnline, useResource } from './use-resource';
 import { Wallets } from './wallets';
 
-type WalletData = Awaited<ReturnType<typeof readWalletData>>;
+function upsert<T extends { id: string }>(rows: T[], row: T) {
+  return [...rows.filter(({ id }) => id !== row.id), row];
+}
 
 export function FinanceWorkspace({
   client,
@@ -88,17 +93,7 @@ export function FinanceWorkspace({
       [activeId, client],
     ),
   );
-  const members = details.data?.members
-    .filter((member) => active?.memberIds.includes(member.user_id))
-    .map((member) =>
-      profile?.id === member.user_id
-        ? {
-            ...member,
-            display_name: profile.displayName ?? member.display_name,
-            avatar_url: profile.avatarUrl ?? member.avatar_url,
-          }
-        : member,
-    );
+  const members = active && details.data && walletMembers(active, details.data.members, profile);
   const transactions = useResource(
     activeId ? `${access.epoch}:${activeId}:${start}:${end}` : null,
     online,
@@ -109,6 +104,7 @@ export function FinanceWorkspace({
           : Promise.reject(new Error('Nenhuma carteira selecionada.')),
       [activeId, client, start, end],
     ),
+    { fresh: true },
   );
   const history = useResource(
     activeId && view === 'overview' ? `${access.epoch}:${activeId}` : null,
@@ -120,6 +116,7 @@ export function FinanceWorkspace({
           : Promise.reject(new Error('Nenhuma carteira selecionada.')),
       [activeId, client],
     ),
+    { fresh: true },
   );
   const itemUsage = useResource(
     activeId ? `${access.epoch}:${activeId}` : null,
@@ -135,8 +132,6 @@ export function FinanceWorkspace({
   const opener = useRef<HTMLElement | null>(null);
   const [draft, setDraft] = useState<{
     wallet: Wallet;
-    data: WalletData;
-    rows: Transaction[];
     current?: Transaction;
   }>();
   const draftRevoked =
@@ -151,7 +146,7 @@ export function FinanceWorkspace({
   function edit(current?: Transaction) {
     if (!online || !active || !details.data || !transactions.data) return;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setDraft({ wallet: active, data: details.data, rows: transactions.data, current });
+    setDraft({ wallet: active, current });
   }
 
   function navigate(next: View) {
@@ -203,11 +198,24 @@ export function FinanceWorkspace({
   ) : null;
 
   const ready = online && active && details.data && transactions.data;
-  function refreshAll() {
+  function refreshTransactions() {
     details.retry();
     transactions.retry();
-    history.poll();
+    history.retry();
     itemUsage.poll();
+  }
+
+  function saveCategory(category: Category) {
+    if (!accountIsCurrent()) return;
+    details.update((data) => ({ ...data, categories: upsert(data.categories, category) }));
+  }
+
+  function saveItem(item: CategoryItem) {
+    details.update((data) => ({ ...data, items: upsert(data.items, item) }));
+  }
+
+  function removeItem(itemId: string) {
+    details.update((data) => ({ ...data, items: data.items.filter(({ id }) => id !== itemId) }));
   }
 
   return (
@@ -243,6 +251,7 @@ export function FinanceWorkspace({
             wallets={online ? wallets : []}
             activeId={activeId}
             activeMembers={members}
+            profile={profile}
             userId={userId}
             client={client}
             online={online && !!list.data}
@@ -304,7 +313,9 @@ export function FinanceWorkspace({
                 rows={transactions.data!}
                 members={members!}
                 period={period}
-                onChange={refreshAll}
+                onCategorySaved={saveCategory}
+                onItemSaved={saveItem}
+                onItemRemoved={removeItem}
               />
             ))))
         )}
@@ -312,8 +323,8 @@ export function FinanceWorkspace({
       {visibleDraft && (
         <TransactionForm
           current={visibleDraft.current}
-          categories={visibleDraft.data.categories}
-          items={visibleDraft.data.items}
+          categories={details.data?.categories ?? []}
+          items={details.data?.items ?? []}
           members={online ? (members ?? []) : []}
           wallet={active ?? visibleDraft.wallet}
           userId={userId}
@@ -324,10 +335,12 @@ export function FinanceWorkspace({
           }
           accountIsCurrent={accountIsCurrent}
           client={client}
-          rankedRows={visibleDraft.rows}
+          rankedRows={transactions.data ?? []}
           itemUsage={itemUsage.data}
           close={closeDraft}
-          onSaved={refreshAll}
+          onSaved={refreshTransactions}
+          onCategorySaved={saveCategory}
+          onItemSaved={saveItem}
           onMembershipChanged={revalidateAccess}
         />
       )}

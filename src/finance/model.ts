@@ -1,3 +1,5 @@
+import type { CurrentProfile } from '@/profile/currentProfile';
+
 export const currencies = ['BRL', 'USD', 'EUR'] as const;
 export type Currency = (typeof currencies)[number];
 export type Kind = 'expense' | 'income';
@@ -57,6 +59,20 @@ export interface Member {
   display_name: string | null;
   email: string | null;
   avatar_url: string | null;
+}
+
+export function walletMembers(wallet: Wallet, members: Member[], profile: CurrentProfile | null) {
+  return members
+    .filter((member) => wallet.memberIds.includes(member.user_id))
+    .map((member) =>
+      profile?.id === member.user_id
+        ? {
+            ...member,
+            display_name: profile.displayName ?? member.display_name,
+            avatar_url: profile.avatarUrl ?? member.avatar_url,
+          }
+        : member,
+    );
 }
 
 export const shortcuts = {

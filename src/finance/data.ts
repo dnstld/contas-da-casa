@@ -10,6 +10,7 @@ export function checked<T>({ data, error }: Result<T>): T {
 }
 
 const pageSize = 500;
+const categoryColumns = 'id,name,type,archived_at';
 const itemColumns = 'id,category_id,name,default_amount_cents,recurrence,next_due_on,archived_at';
 async function allRows<T>(page: (from: number, to: number) => PromiseLike<Result<T[]>>) {
   const rows: T[] = [];
@@ -62,7 +63,7 @@ export function readWalletData(client: SupabaseClient, walletId: string, signal:
     allRows((from, to) =>
       client
         .from('categories')
-        .select('id,name,type,archived_at')
+        .select(categoryColumns)
         .eq('wallet_id', walletId)
         .order('id')
         .range(from, to)
@@ -80,11 +81,7 @@ export function readWalletData(client: SupabaseClient, walletId: string, signal:
         .returns<CategoryItem[]>(),
     ),
     readWalletMembers(client, walletId, signal),
-    client
-      .from('transactions')
-      .select('occurred_at')
-      .eq('wallet_id', walletId)
-      .eq('status', 'completed')
+    completedTransactions(client, walletId, 'occurred_at')
       .order('occurred_at')
       .limit(1)
       .abortSignal(signal)
@@ -137,16 +134,34 @@ export async function saveCategoryItem(
   return checked(await write.select(itemColumns).abortSignal(signal).single<CategoryItem>());
 }
 
+export function saveCategory(
+  client: SupabaseClient,
+  walletId: string,
+  change: Pick<Category, 'name' | 'type'> | Partial<Pick<Category, 'name' | 'archived_at'>>,
+  signal: AbortSignal,
+  id?: string,
+) {
+  const table = client.from('categories');
+  const write = id
+    ? table.update(change).eq('wallet_id', walletId).eq('id', id)
+    : table.insert({ ...change, wallet_id: walletId });
+  return write.select(categoryColumns).abortSignal(signal).single<Category>().then(checked);
+}
+
 const transactionColumns =
   'id,category_id,category_item_id,description,occurred_at,amount_cents,created_by,on_behalf_of,updated_by';
 
+function completedTransactions(client: SupabaseClient, walletId: string, columns: string) {
+  return client
+    .from('transactions')
+    .select(columns)
+    .eq('wallet_id', walletId)
+    .eq('status', 'completed');
+}
+
 export function readCashFlowHistory(client: SupabaseClient, walletId: string, signal: AbortSignal) {
   return allRows((from, to) =>
-    client
-      .from('transactions')
-      .select('occurred_at,category_id,amount_cents')
-      .eq('wallet_id', walletId)
-      .eq('status', 'completed')
+    completedTransactions(client, walletId, 'occurred_at,category_id,amount_cents')
       .order('id')
       .range(from, to)
       .abortSignal(signal)
@@ -161,11 +176,7 @@ export function readTransactions(
   signal: AbortSignal,
 ) {
   return allRows((from, to) =>
-    client
-      .from('transactions')
-      .select(transactionColumns)
-      .eq('wallet_id', walletId)
-      .eq('status', 'completed')
+    completedTransactions(client, walletId, transactionColumns)
       .gte('occurred_at', range.start)
       .lt('occurred_at', range.end)
       .order('occurred_at', { ascending: false })
@@ -185,11 +196,7 @@ export function readDuplicates(
   amount: number,
   signal: AbortSignal,
 ) {
-  return client
-    .from('transactions')
-    .select(transactionColumns)
-    .eq('wallet_id', walletId)
-    .eq('status', 'completed')
+  return completedTransactions(client, walletId, transactionColumns)
     .eq('category_id', categoryId)
     .eq('occurred_at', day)
     .eq('amount_cents', amount)

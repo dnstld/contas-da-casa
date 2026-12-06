@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ArrowDownLeft, ArrowUpRight, List, Pencil, Plus, Tags } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CategoryItems } from './category-items';
-import { checked } from './data';
+import { saveCategory } from './data';
 import {
   money,
   periodLabel,
@@ -96,34 +96,39 @@ export function CategoryForm({
   const [kind, setKind] = useState(category?.type ?? type);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const saving = useRef(false);
+  const saving = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const cancel = () => saving.current?.abort();
+    window.addEventListener('offline', cancel);
+    return () => {
+      window.removeEventListener('offline', cancel);
+      cancel();
+    };
+  }, [online]);
   async function save(archive?: boolean) {
     if (!online || navigator.onLine === false || saving.current || !name.trim()) return;
-    saving.current = true;
+    const controller = new AbortController();
+    saving.current = controller;
     setBusy(true);
     setError('');
     try {
-      const selected = 'id,name,type,archived_at';
-      const query = category
-        ? client
-            .from('categories')
-            .update(
-              archive === undefined
-                ? { name: name.trim() }
-                : { archived_at: archive ? new Date().toISOString() : null },
-            )
-            .eq('wallet_id', wallet.id)
-            .eq('id', category.id)
-        : client.from('categories').insert({ wallet_id: wallet.id, name: name.trim(), type: kind });
-      onSaved(checked(await query.select(selected).single<Category>()));
+      const change =
+        archive !== undefined
+          ? { archived_at: archive ? new Date().toISOString() : null }
+          : category
+            ? { name: name.trim() }
+            : { name: name.trim(), type: kind };
+      const saved = await saveCategory(client, wallet.id, change, controller.signal, category?.id);
+      if (!controller.signal.aborted) onSaved(saved);
     } catch (cause) {
+      if (controller.signal.aborted) return;
       setError(
         typeof cause === 'object' && cause && 'code' in cause && cause.code === '23505'
           ? 'Já existe uma categoria com esse nome.'
           : 'Não foi possível salvar a categoria. Tente novamente.',
       );
     } finally {
-      saving.current = false;
+      saving.current = null;
       setBusy(false);
     }
   }
@@ -178,7 +183,9 @@ export function Categories({
   rows,
   members,
   period,
-  onChange,
+  onCategorySaved,
+  onItemSaved,
+  onItemRemoved,
 }: {
   categories: Category[];
   items: CategoryItem[];
@@ -189,11 +196,14 @@ export function Categories({
   rows: Transaction[];
   members: Member[];
   period: Period;
-  onChange: () => void;
+  onCategorySaved: (category: Category) => void;
+  onItemSaved: (item: CategoryItem) => void;
+  onItemRemoved: (id: string) => void;
 }) {
   const [kind, setKind] = useState<Kind>('expense');
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
-  const [managing, setManaging] = useState<Category | null>(null);
+  const [managingId, setManagingId] = useState<string | null>(null);
+  const managing = categories.find(({ id }) => id === managingId);
   const [showArchived, setShowArchived] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const activity = summarize(rows);
@@ -209,7 +219,7 @@ export function Categories({
     setEditing(category);
   }
   function closeItems() {
-    setManaging(null);
+    setManagingId(null);
     requestAnimationFrame(() => opener.current?.focus());
   }
   return (
@@ -323,7 +333,7 @@ export function Categories({
                         aria-label={`Gerenciar itens de ${category.name}`}
                         onClick={(event) => {
                           opener.current = event.currentTarget;
-                          setManaging(category);
+                          setManagingId(category.id);
                         }}
                       >
                         <Tags aria-hidden="true" />
@@ -377,7 +387,7 @@ export function Categories({
               onSaved={(category) => {
                 setKind(category.type);
                 setEditing(null);
-                onChange();
+                onCategorySaved(category);
               }}
             />
           )}
@@ -391,7 +401,8 @@ export function Categories({
           client={client}
           accountIsCurrent={accountIsCurrent}
           onClose={closeItems}
-          onChange={onChange}
+          onSaved={onItemSaved}
+          onRemoved={onItemRemoved}
         />
       )}
     </div>

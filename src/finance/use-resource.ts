@@ -10,37 +10,61 @@ export function useResource<T>(
   read: (signal: AbortSignal) => Promise<T>,
   { fresh = false, timeout }: { fresh?: boolean; timeout?: number } = {},
 ) {
-  const [result, setResult] = useState<Result<T>>();
-  const [request, setRequest] = useState({ revision: 0, minimum: 0 });
-  const { revision, minimum } = request;
+  const [state, setState] = useState<{ revision: number; minimum: number; result?: Result<T> }>({
+    revision: 0,
+    minimum: 0,
+  });
+  const { revision, minimum, result } = state;
   const retry = useCallback(
-    () => setRequest(({ revision }) => ({ revision: revision + 1, minimum: revision + 1 })),
+    () =>
+      setState((state) => ({
+        ...state,
+        revision: state.revision + 1,
+        minimum: state.revision + 1,
+      })),
     [],
   );
   const poll = useCallback(
-    () => setRequest(({ revision, minimum }) => ({ revision: revision + 1, minimum })),
+    () => setState((state) => ({ ...state, revision: state.revision + 1 })),
     [],
+  );
+  const update = useCallback(
+    (apply: (data: T) => T) => {
+      setState((state) => {
+        const { result } = state;
+        if (!key || result?.key !== key || result.status !== 'ready') return state;
+        const revision = state.revision + 1;
+        return {
+          ...state,
+          revision,
+          result: { key, revision, status: 'ready', data: apply(result.data) },
+        };
+      });
+    },
+    [key],
   );
   useEffect(() => {
     if (!key || !online) return;
     const controller = new AbortController();
+    const finish = (result: Result<T>) =>
+      setState((state) => (state.revision === revision ? { ...state, result } : state));
     const timer =
       timeout === undefined
         ? undefined
         : window.setTimeout(() => {
             controller.abort();
-            setResult({ key, revision, status: 'error' });
+            finish({ key, revision, status: 'error' });
           }, timeout);
     void Promise.resolve()
       .then(() => read(controller.signal))
       .then(
         (data) => {
           window.clearTimeout(timer);
-          if (!controller.signal.aborted) setResult({ key, revision, status: 'ready', data });
+          if (!controller.signal.aborted) finish({ key, revision, status: 'ready', data });
         },
         () => {
           window.clearTimeout(timer);
-          if (!controller.signal.aborted) setResult({ key, revision, status: 'error' });
+          if (!controller.signal.aborted) finish({ key, revision, status: 'error' });
         },
       );
     return () => {
@@ -56,6 +80,7 @@ export function useResource<T>(
     error: online && current?.revision === revision && current?.status === 'error',
     retry,
     poll,
+    update,
   };
 }
 
