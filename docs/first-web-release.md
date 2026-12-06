@@ -42,6 +42,6 @@ Expect `installed` and `authenticated_execute` to be true and `anon_execute` to 
 3. Publish the approved main revision through the existing [Cloudflare Pages workflow](deployment.md).
 4. Check the web production origin, worker, sign-in path, and asset delivery. Record the user's desktop and installed web app acceptance after deployment.
 
-The brand mark can fall back to the existing cached app icon. Both Lato weights are fingerprinted WOFF2 assets that the worker precaches alongside executable chunks, styles, and Google sign-in assets. The finance client does not cache account or wallet responses for offline access.
+The brand mark can fall back to the existing cached app icon. The app uses system fonts, and the worker precaches the Google sign-in assets alongside executable chunks and styles. The finance client does not cache account or wallet responses for offline access.
 
 Wallet access is rechecked immediately on reconnect and foregrounding. Visible sessions also check every 30 seconds, with a 10-second request deadline. The previous wallet is hidden during foreground and reconnect checks and stays hidden when a check fails or no longer grants access. Drafts remain in memory during temporary access errors and reopen after access is confirmed. A successful check that excludes the wallet clears its draft. Roster changes refresh beneficiary choices in open drafts.

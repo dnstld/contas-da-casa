@@ -31,13 +31,12 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     ],
   },
   injectManifest: {
-    // No unrestricted public-directory glob. Emitted scripts, styles and fonts are required,
+    // No unrestricted public-directory glob. Every JS/CSS output is required,
     // including the lazily imported Auth SDK; build checks audit the final set.
     globPatterns: [
       'index.html',
       'assets/*-*.js',
       'assets/*-*.css',
-      'assets/*-*.woff2',
       'fonts/google-sans-medium.woff2',
       'google-g.png',
       'manifest.webmanifest',

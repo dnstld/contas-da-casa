@@ -117,17 +117,10 @@ for (const locale of ['en', 'pt-BR'])
       expect(
         await second.evaluate(async () => (await fetch('/fonts/google-sans-medium.woff2')).ok),
       ).toBe(true);
-      const lato = await second.evaluate(async () => {
-        const faces = await Promise.all([
-          document.fonts.load('400 16px Lato'),
-          document.fonts.load('700 16px Lato'),
-        ]);
-        return faces.flat().map(({ family, status, weight }) => ({ family, status, weight }));
-      });
-      expect(lato).toEqual([
-        { family: 'Lato', status: 'loaded', weight: '400' },
-        { family: 'Lato', status: 'loaded', weight: '700' },
-      ]);
+      await expect(second.getByRole('heading', { name: 'Contas da casa' })).toHaveCSS(
+        'font-family',
+        'system-ui, sans-serif',
+      );
     } finally {
       await setOffline(context, false);
       await host.close();
@@ -359,17 +352,6 @@ test('the production worker never persists the online current-user profile or fi
     await expect(page.getByRole('region', { name: 'Seu perfil' })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(1);
     expect(profileReads).toBe(1);
-    await expect
-      .poll(() =>
-        page.evaluate(async () => {
-          await document.fonts.ready;
-          return [...document.fonts]
-            .filter((face) => face.family === 'Lato' && face.status === 'loaded')
-            .map((face) => face.weight)
-            .sort();
-        }),
-      )
-      .toEqual(['400', '700']);
     await page.reload();
     await page.getByRole('button', { name: 'Conta', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(1);
@@ -400,17 +382,6 @@ test('the production worker never persists the online current-user profile or fi
     ).toBeVisible();
     await page.getByRole('button', { name: 'Conta', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Database Profile' })).toHaveCount(0);
-    await expect
-      .poll(() =>
-        page.evaluate(async () => {
-          await document.fonts.ready;
-          return [...document.fonts]
-            .filter((face) => face.family === 'Lato' && face.status === 'loaded')
-            .map((face) => face.weight)
-            .sort();
-        }),
-      )
-      .toEqual(['400', '700']);
     await expect(page.getByText('person@example.test')).toBeVisible();
     expect(profileReads).toBe(2);
     const offlineInventory = await inventory(page);
