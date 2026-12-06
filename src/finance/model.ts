@@ -20,6 +20,7 @@ export interface Wallet {
   id: string;
   name: string;
   currency: Currency;
+  created_by: string | null;
   memberIds: string[];
 }
 

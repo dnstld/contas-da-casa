@@ -18,7 +18,7 @@ const memberNames: Record<string, string> = {
 };
 
 export function isFinancePath(path: string) {
-  return /^\/rest\/v1\/(?:wallet_members|wallets|categories|category_items|transactions|rpc\/(?:list_web_wallet_members|create_web_wallet|delete_web_personal_wallet|save_web_transaction))$/.test(
+  return /^\/rest\/v1\/(?:wallet_members|wallets|categories|category_items|transactions|rpc\/(?:list_web_wallet_members|create_web_wallet|delete_web_personal_wallet|remove_web_wallet_member|save_web_transaction))$/.test(
     path,
   );
 }
@@ -29,10 +29,11 @@ export function financeFixture() {
       id: 'shared',
       name: 'Família',
       currency: 'BRL',
+      created_by: owner,
       memberIds: [owner, familyMember],
     },
-    { id: 'dollars', name: 'Viagem', currency: 'USD', memberIds: [owner] },
-    { id: 'euros', name: 'Europa', currency: 'EUR', memberIds: [owner] },
+    { id: 'dollars', name: 'Viagem', currency: 'USD', created_by: owner, memberIds: [owner] },
+    { id: 'euros', name: 'Europa', currency: 'EUR', created_by: owner, memberIds: [owner] },
   ];
   const categories: (Category & { wallet_id: string })[] = [
     { id: 'market', name: 'Mercado', type: 'expense', archived_at: null, wallet_id: 'shared' },
@@ -91,12 +92,10 @@ export function financeFixture() {
     switch (url.pathname) {
       case '/rest/v1/wallet_members':
         return json(
-          wallets.map(({ id, name, currency, memberIds }) => ({
-            wallet_id: id,
+          wallets.map(({ memberIds, ...wallet }) => ({
+            wallet_id: wallet.id,
             wallets: {
-              id,
-              name,
-              currency,
+              ...wallet,
               wallet_members: memberIds.map((user_id) => ({ user_id })),
             },
           })),
@@ -119,10 +118,39 @@ export function financeFixture() {
             id: p_wallet_id,
             name: p_name,
             currency: p_currency,
+            created_by: owner,
             memberIds: [owner],
           });
         }
         return json(p_wallet_id);
+      }
+      case '/rest/v1/rpc/remove_web_wallet_member': {
+        const { p_wallet_id, p_expected_actor, p_member_id, p_delete_transactions } =
+          request.postDataJSON();
+        const wallet = wallets.find((wallet) => wallet.id === p_wallet_id);
+        if (
+          !wallet ||
+          wallet.created_by !== owner ||
+          p_expected_actor !== owner ||
+          p_member_id === owner
+        ) {
+          return route.fulfill({ status: 403, json: { code: '42501' } });
+        }
+        if (wallet.memberIds.includes(p_member_id)) {
+          wallet.memberIds = wallet.memberIds.filter((id) => id !== p_member_id);
+          if (p_delete_transactions) {
+            for (let index = rows.length - 1; index >= 0; index--) {
+              const row = rows[index];
+              if (
+                row.wallet_id === wallet.id &&
+                (row.on_behalf_of ?? row.created_by) === p_member_id
+              ) {
+                rows.splice(index, 1);
+              }
+            }
+          }
+        }
+        return json(p_member_id);
       }
       case '/rest/v1/rpc/delete_web_personal_wallet': {
         const { p_wallet_id, p_expected_actor } = request.postDataJSON();

@@ -25,7 +25,7 @@ export async function readWallets(client: SupabaseClient, userId: string, signal
   const rows = await allRows((from, to) =>
     client
       .from('wallet_members')
-      .select('wallet_id, wallets!inner(id,name,currency,wallet_members(user_id))')
+      .select('wallet_id, wallets!inner(id,name,currency,created_by,wallet_members(user_id))')
       .eq('user_id', userId)
       .order('joined_at')
       .order('wallet_id')

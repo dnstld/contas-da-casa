@@ -36,6 +36,7 @@ import { checked, readWalletMembers } from './data';
 import {
   currencies,
   memberInitials,
+  memberName,
   walletMembers,
   type Currency,
   type Member,
@@ -52,7 +53,20 @@ type WalletEditorProps = {
 };
 const currencyOptions = currencies.map((value) => ({ value, label: value }));
 
-function WalletEditor({ wallet, online, onSave, onDelete }: WalletEditorProps) {
+type MemberManagementProps = {
+  wallet: Wallet;
+  client: SupabaseClient;
+  userId: string;
+  onMemberRemoved: (memberId: string) => void;
+};
+
+function WalletEditor({
+  wallet,
+  online,
+  onSave,
+  onDelete,
+  management,
+}: WalletEditorProps & { management?: MemberManagementProps }) {
   const [open, setOpen] = useState(false);
   const lockRef = useRef(false);
   return (
@@ -101,6 +115,17 @@ function WalletEditor({ wallet, online, onSave, onDelete }: WalletEditorProps) {
             })
           }
         />
+        {management && (
+          <WalletMemberManagement
+            {...management}
+            online={online}
+            lockRef={lockRef}
+            onMemberRemoved={(memberId) => {
+              setOpen(false);
+              management.onMemberRemoved(memberId);
+            }}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );
@@ -246,6 +271,152 @@ function WalletForm({
   );
 }
 
+function WalletMemberManagement({
+  wallet,
+  client,
+  userId,
+  online,
+  lockRef,
+  onMemberRemoved,
+}: MemberManagementProps & { online: boolean; lockRef: RefObject<boolean> }) {
+  const { id, memberIds } = wallet;
+  const { data, error, retry } = useResource(
+    `${id}:${memberIds.join(',')}`,
+    online,
+    useCallback((signal) => readWalletMembers(client, id, signal), [client, id]),
+    { fresh: true, timeout: 10_000 },
+  );
+  const members = data?.filter(
+    (member) => member.user_id !== userId && memberIds.includes(member.user_id),
+  );
+
+  return (
+    <section className="space-y-2 border-t pt-4">
+      <h3 className="font-semibold">Participantes</h3>
+      {error ? (
+        <FinanceState
+          kind="error"
+          title="Não foi possível carregar os participantes"
+          description="Confira a conexão e tente novamente."
+          action={{ label: 'Tentar novamente', run: retry }}
+        />
+      ) : members ? (
+        <ul role="list" className="divide-y">
+          {members.map((member) => (
+            <li key={member.user_id} className="flex items-center justify-between gap-3 py-1">
+              <span className="min-w-0 wrap-anywhere">{memberName(member)}</span>
+              <RemoveWalletMember
+                name={memberName(member)}
+                online={online}
+                lockRef={lockRef}
+                remove={async (deleteTransactions) => {
+                  checked(
+                    await client.rpc('remove_web_wallet_member', {
+                      p_wallet_id: id,
+                      p_member_id: member.user_id,
+                      p_expected_actor: userId,
+                      p_delete_transactions: deleteTransactions,
+                    }),
+                  );
+                  onMemberRemoved(member.user_id);
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          Carregando participantes…
+        </p>
+      )}
+    </section>
+  );
+}
+
+function RemoveWalletMember({
+  name,
+  online,
+  lockRef,
+  remove,
+}: {
+  name: string;
+  online: boolean;
+  lockRef: RefObject<boolean>;
+  remove: (deleteTransactions: boolean) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function confirm(deleteTransactions: boolean) {
+    if (!online || navigator.onLine === false || lockRef.current) return;
+    lockRef.current = true;
+    setBusy(true);
+    setError(false);
+    try {
+      await remove(deleteTransactions);
+      setOpen(false);
+    } catch {
+      setError(true);
+    } finally {
+      lockRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (lockRef.current) return;
+        setError(false);
+        setOpen(nextOpen);
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11 text-destructive"
+          aria-label={`Remover ${name}`}
+          disabled={!online}
+        >
+          Remover
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remover {name} da carteira?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Essa pessoa perderá o acesso à carteira. Você pode manter ou excluir permanentemente
+            todas as transações atribuídas a ela nesta carteira.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error && (
+          <FinanceState
+            kind="error"
+            title="Não foi possível remover a pessoa"
+            description="Confira a conexão e tente novamente."
+          />
+        )}
+        <AlertDialogFooter className="sm:flex-wrap">
+          <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+          <Button variant="outline" disabled={!online || busy} onClick={() => void confirm(false)}>
+            Remover e manter transações
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={!online || busy}
+            onClick={() => void confirm(true)}
+          >
+            Remover e excluir transações
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function WalletMemberIndicator({
   wallet,
   isActive,
@@ -295,6 +466,7 @@ export function Wallets({
   status,
   onSelect,
   change,
+  onMemberRemoved,
 }: {
   wallets: Wallet[];
   activeId?: string;
@@ -306,6 +478,7 @@ export function Wallets({
   status: ReactNode;
   onSelect: (id: string) => void;
   change: (id?: string) => void;
+  onMemberRemoved: (walletId: string, memberId: string) => void;
 }) {
   return (
     <div className="flex min-h-0 flex-col gap-4">
@@ -355,6 +528,16 @@ export function Wallets({
                       <WalletEditor
                         wallet={wallet}
                         online={online}
+                        management={
+                          wallet.created_by === userId && wallet.memberIds.length > 1
+                            ? {
+                                wallet,
+                                client,
+                                userId,
+                                onMemberRemoved: (memberId) => onMemberRemoved(wallet.id, memberId),
+                              }
+                            : undefined
+                        }
                         onSave={async (name) => {
                           checked(
                             await client

@@ -490,6 +490,55 @@ test('lays out wallet cards responsively and shows avatars for shared and person
   await expect(europe.getByRole('img', { name: 'Test Person' })).toBeVisible();
 });
 
+for (const deleteTransactions of [false, true]) {
+  test(`owner removes a member and ${deleteTransactions ? 'deletes' : 'keeps'} attributed transactions`, async ({
+    page,
+    auth,
+  }) => {
+    auth.finance.rows.push({
+      ...auth.finance.rows[0],
+      id: 'member-expense',
+      description: 'Compra da Ana',
+      on_behalf_of: familyMember,
+    });
+    auth.finance.wallets[1].created_by = thirdMember;
+    auth.finance.wallets[1].memberIds.push(thirdMember);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+    await expect(page.getByText('Compra da Ana', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Carteiras', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Editar Viagem' }).click();
+    const editor = page.getByRole('dialog', { name: 'Editar carteira' });
+    await expect(editor.getByRole('button', { name: 'Remover Bruno' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Editar Família' }).click();
+    const remove = editor.getByRole('button', { name: 'Remover Ana' });
+    await remove.click();
+    const confirm = page.getByRole('alertdialog', { name: 'Remover Ana da carteira?' });
+    await confirm.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(remove).toBeFocused();
+    expect(auth.finance.wallets[0].memberIds).toContain(familyMember);
+
+    await remove.click();
+    await confirm
+      .getByRole('button', {
+        name: deleteTransactions ? 'Remover e excluir transações' : 'Remover e manter transações',
+      })
+      .click();
+    await expect(editor).toBeHidden();
+    const family = page.getByRole('listitem').filter({ hasText: 'Família' });
+    await expect(family.getByText('1 pessoa', { exact: true })).toBeVisible();
+    await expect(family.getByRole('img', { name: 'Ana' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Contas da casa', exact: true }).click();
+    await expect(page.getByText('Feira', { exact: true })).toBeVisible();
+    await expect(page.getByText('Compra da Ana', { exact: true })).toHaveCount(
+      deleteTransactions ? 0 : 1,
+    );
+  });
+}
+
 test('deletes an existing personal wallet only while the caller is its sole member', async ({
   page,
   auth,

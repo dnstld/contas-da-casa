@@ -82,8 +82,9 @@ export function FinanceWorkspace({
   const range = periodRange(period);
   const { start, end } = range;
   const activeId = active?.id;
+  const walletKey = active ? `${access.epoch}:${active.id}:${active.memberIds.join(',')}` : null;
   const details = useResource(
-    activeId ? `${access.epoch}:${activeId}:${active?.memberIds.join(',')}` : null,
+    walletKey,
     online,
     useCallback(
       (signal) =>
@@ -95,7 +96,7 @@ export function FinanceWorkspace({
   );
   const members = active && details.data && walletMembers(active, details.data.members, profile);
   const transactions = useResource(
-    activeId ? `${access.epoch}:${activeId}:${start}:${end}` : null,
+    walletKey ? `${walletKey}:${start}:${end}` : null,
     online,
     useCallback(
       (signal) =>
@@ -258,6 +259,15 @@ export function FinanceWorkspace({
             status={!online || list.error || !list.data ? unavailable : null}
             onSelect={selectWallet}
             change={updateWallets}
+            onMemberRemoved={(walletId, memberId) => {
+              list.update((wallets) =>
+                wallets.map((wallet) =>
+                  wallet.id === walletId
+                    ? { ...wallet, memberIds: wallet.memberIds.filter((id) => id !== memberId) }
+                    : wallet,
+                ),
+              );
+            }}
           />
         ) : view === 'overview' ? (
           online && active && details.data ? (
