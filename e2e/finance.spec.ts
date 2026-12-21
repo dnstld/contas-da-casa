@@ -444,7 +444,8 @@ test('preserves a transaction draft through item autofill, a failed save, and du
   await page.getByRole('button', { name: 'Compras', exact: true }).click();
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Possível duplicidade' })).toBeVisible();
-  await expect(page.getByRole('dialog').getByText('Ana', { exact: false })).toBeVisible();
+  const warning = page.getByRole('alert').filter({ hasText: 'Possível duplicidade' });
+  await expect(warning.getByText('Ana', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Salvar mesmo assim' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(auth.finance.rows.filter((row) => row.amount_cents === 4200)).toHaveLength(2);
@@ -665,7 +666,9 @@ test('keeps the signed-in workspace and blocks API writes while offline', async 
     await context.setOffline(false);
   }
   await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('button', { name: 'Descartar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('main', { name: 'Transações' })).toBeVisible();
 });
 
@@ -678,15 +681,20 @@ test('creates a category from the income form and edits the saved transaction', 
   await page.getByRole('button', { name: 'Nova transação', exact: true }).click();
   await page.getByRole('tab', { name: 'Receita' }).click();
   await page.getByLabel('Valor').pressSequentially('2750');
-  await page.getByRole('button', { name: 'Selecionar categoria' }).click();
-  await page.getByRole('combobox', { name: 'Buscar categoria' }).fill('Freelance');
   await page.getByRole('button', { name: 'Nova categoria' }).click();
-  await expect(page.getByLabel('Nome da categoria')).toHaveValue('Freelance');
-  await page.getByRole('button', { name: 'Criar categoria' }).click();
+  await page.getByRole('textbox', { name: 'Buscar categoria' }).fill('Freelance');
+  await page.getByRole('button', { name: 'Criar “Freelance”' }).click();
+  await expect(page.getByRole('button', { name: 'Freelance', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByLabel('Valor')).toHaveValue('2750');
-  await page.getByRole('button', { name: 'Adicionar descrição' }).click();
-  await page.getByRole('combobox', { name: 'Descrição' }).fill('Consultoria');
-  await page.getByRole('button', { name: /Usar e salvar como sugestão/ }).click();
+  await page.getByLabel('Descrição (opcional)').fill('Consultoria');
+  await page.getByRole('button', { name: 'Salvar “Consultoria” como sugestão' }).click();
+  await expect(page.getByRole('button', { name: 'Consultoria', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   const row = page.getByRole('button', { name: /Freelance Consultoria/ });
   await row.click();
@@ -697,18 +705,14 @@ test('creates a category from the income form and edits the saved transaction', 
   expect(auth.finance.rows[0]).toMatchObject({ description: 'Consultoria', amount_cents: 3250 });
 });
 
-test('selects a transaction date and uses the searchable pickers from the keyboard', async ({
+test('selects a transaction date and uses the inline pickers from the keyboard', async ({
   page,
   auth,
 }) => {
   const today = new Date();
-  const date = new Date(today);
-  date.setDate(today.getDate() === 1 ? 2 : today.getDate() - 1);
-  const day = dateKey(date);
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  const twoDaysAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2);
+  const threeDaysAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3);
   const shortDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
-  const quickPickDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(
@@ -721,89 +725,130 @@ test('selects a transaction date and uses the searchable pickers from the keyboa
     .getByRole('dialog', { name: 'Menu principal' })
     .getByRole('button', { name: 'Nova transação' })
     .click();
-  const dateButton = page.getByRole('button', { name: /^Data / });
-  const yesterdayChip = page.getByRole('button', { name: 'Yesterday', exact: true });
-  const olderDateChip = page.getByRole('button', {
-    name: quickPickDate.format(twoDaysAgo),
-    exact: true,
-  });
+  const sheet = page.getByRole('dialog', { name: 'Nova transação' });
+  const amount = sheet.getByLabel('Valor');
+  await expect(amount).toBeFocused();
+  const todayChip = sheet.getByRole('button', { name: 'Hoje', exact: true });
+  const yesterdayChip = sheet.getByRole('button', { name: 'Ontem', exact: true });
+  const otherDate = sheet.getByRole('button', { name: 'Escolher outra data' });
   const calendar = page.getByRole('grid');
-  const amount = page.getByLabel('Valor');
-  const tabs = page.getByRole('tablist', { name: 'Tipo de registro' });
+  await expect(todayChip).toHaveAttribute('aria-pressed', 'true');
   await expect(calendar).toHaveCount(0);
-  await expect(yesterdayChip).toBeVisible();
-  await expect(olderDateChip).toBeVisible();
-  const [dateBox, amountBox, tabsBox, yesterdayBox] = await Promise.all([
-    dateButton.boundingBox(),
-    amount.boundingBox(),
-    tabs.boundingBox(),
-    yesterdayChip.boundingBox(),
-  ]);
-  expect(dateBox).toMatchObject({
-    y: amountBox?.y,
-    width: amountBox?.width,
-    height: amountBox?.height,
-  });
-  expect(dateBox?.x).toBe(tabsBox?.x);
-  expect(amountBox!.x + amountBox!.width).toBe(tabsBox!.x + tabsBox!.width);
-  expect(yesterdayBox?.x).toBe(dateBox?.x);
-  expect(yesterdayBox!.y).toBeGreaterThan(dateBox!.y + dateBox!.height);
-  await dateButton.click();
+
+  await otherDate.click();
   await expect(calendar).toBeVisible();
   await expect(calendar.getByRole('button', { name: /^Hoje, / })).toBeFocused();
-  await page.keyboard.press(today.getDate() === 1 ? 'ArrowRight' : 'ArrowLeft');
-  await expect(calendar.locator(`td[data-day="${day}"]`).getByRole('button')).toBeFocused();
+  for (let day = 0; day < 3; day++) await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(calendar).toHaveCount(0);
-  await expect(dateButton).toBeFocused();
-  await expect(dateButton).toContainText(shortDate.format(date));
+  const pickedDate = sheet.getByRole('button', {
+    name: `Data, ${shortDate.format(threeDaysAgo)}`,
+  });
+  await expect(pickedDate).toBeFocused();
+  await expect(pickedDate).toHaveAttribute('aria-pressed', 'true');
+  await expect(todayChip).toHaveAttribute('aria-pressed', 'false');
 
   await yesterdayChip.click();
-  await expect(dateButton).toContainText(shortDate.format(yesterday));
   await expect(yesterdayChip).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Tab');
-  await expect(olderDateChip).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(calendar).toHaveCount(0);
-  await expect(olderDateChip).toHaveAttribute('aria-pressed', 'true');
-  await expect(dateButton).toContainText(shortDate.format(twoDaysAgo));
+  await expect(otherDate).toBeVisible();
 
-  const categoryChip = page.getByRole('button', { name: 'Mercado', exact: true });
+  const categoryChip = sheet.getByRole('button', { name: 'Mercado', exact: true });
   await expect(categoryChip).toHaveAttribute('data-variant', 'outline');
-  await page.getByRole('button', { name: 'Selecionar categoria' }).click();
-  const category = page.getByRole('combobox', { name: 'Buscar categoria' });
-  await expect(page.getByRole('heading', { name: 'Escolher categoria' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(category).toBeFocused();
-  await category.fill('merca');
-  await expect(page.getByRole('option', { name: 'Mercado' })).toBeVisible();
-  await category.press('ArrowDown');
-  await category.press('Enter');
-  await expect(page.getByRole('button', { name: 'Selecionar categoria, Mercado' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Nova categoria' }).click();
+  const search = sheet.getByRole('textbox', { name: 'Buscar categoria' });
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Nova categoria' }).click();
+  await search.fill('merca');
+  await search.press('Enter');
+  await expect(search).toHaveCount(0);
   await expect(categoryChip).toHaveAttribute('aria-pressed', 'true');
   await expect(categoryChip).toHaveCSS('background-color', 'rgb(32, 66, 55)');
 
-  await page.getByRole('button', { name: 'Adicionar descrição' }).click();
-  const description = page.getByRole('combobox', { name: 'Descrição' });
-  await expect(page.getByRole('heading', { name: 'Para quê?' })).toBeFocused();
-  await expect(page.getByText('Mais usados', { exact: true })).toBeVisible();
-  await expect(description).toHaveValue('');
-  await page.keyboard.press('Tab');
-  await expect(description).toBeFocused();
+  const description = sheet.getByLabel('Descrição (opcional)');
   await description.fill('compr');
-  await expect(page.getByRole('option', { name: /Compras/ })).toBeVisible();
-  await description.press('ArrowDown');
+  await sheet.getByRole('button', { name: 'Compras', exact: true }).click();
+  await expect(description).toHaveValue('Compras');
+  await expect(amount).toHaveValue('4200');
   await description.press('Enter');
-  await expect(page.getByLabel('Valor')).toHaveValue('4200');
-  await page.getByRole('button', { name: 'Para quê? Compras' }).click();
-  await expect(description).toHaveValue('');
-  await expect(page.getByRole('option', { name: 'Compras, item atual' })).toBeVisible();
-  await page.getByRole('button', { name: 'Voltar' }).click();
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
   expect(auth.finance.rows.find((row) => row.description === 'Compras')).toMatchObject({
-    occurred_at: dateKey(twoDaysAgo),
+    occurred_at: dateKey(yesterday),
+    category_item_id: 'groceries',
   });
+});
+
+test('closing the category search keeps the draft, and closing the draft asks first', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  const add = page.getByRole('button', { name: 'Nova transação', exact: true });
+  await add.click();
+  const sheet = page.getByRole('dialog', { name: 'Nova transação' });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await add.click();
+  await sheet.getByLabel('Valor').pressSequentially('1990');
+  await sheet.getByRole('button', { name: 'Nova categoria' }).click();
+  await sheet.getByRole('textbox', { name: 'Buscar categoria' }).fill('Pet');
+  await sheet.getByRole('button', { name: 'Fechar busca de categoria' }).click();
+  await expect(sheet.getByRole('textbox', { name: 'Buscar categoria' })).toHaveCount(0);
+  await expect(sheet.getByLabel('Valor')).toHaveValue('1990');
+
+  const discard = page.getByRole('alertdialog', { name: 'Descartar esta transação?' });
+  await page.keyboard.press('Escape');
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(discard).toHaveCount(0);
+  await expect(sheet.getByLabel('Valor')).toHaveValue('1990');
+
+  await page.mouse.click(10, 10);
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Descartar' }).click();
+  await expect(sheet).toHaveCount(0);
+});
+
+test('points at missing fields and keeps saving with “Salvar e nova”', async ({ page, auth }) => {
+  auth.finance.rows.length = 0;
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Nova transação' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Nova transação' });
+  const amount = sheet.getByLabel('Valor');
+  const save = sheet.getByRole('button', { name: 'Salvar', exact: true });
+  await save.click();
+  await expect(sheet.getByText('Informe um valor.')).toBeVisible();
+  await expect(amount).toBeFocused();
+  await amount.pressSequentially('1250');
+  await amount.press('Enter');
+  await expect(sheet.getByText('Informe um valor.')).toHaveCount(0);
+  await expect(sheet.getByText('Escolha uma categoria.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Mercado', exact: true })).toBeFocused();
+  await sheet.getByRole('button', { name: 'Mercado', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Ontem', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Salvar e nova' }).click();
+
+  await expect(sheet.getByText('Transação salva. Registre a próxima.')).toBeVisible();
+  await expect(amount).toHaveValue('');
+  await expect(amount).toBeFocused();
+  await expect(sheet.getByRole('button', { name: 'Mercado', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(sheet.getByRole('button', { name: 'Ontem', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await amount.pressSequentially('800');
+  await sheet.getByRole('button', { name: 'Mercado', exact: true }).click();
+  await save.click();
+  await expect(sheet).toHaveCount(0);
+  expect(auth.finance.rows.map((row) => row.amount_cents).sort()).toEqual([1250, 800].sort());
+  expect(new Set(auth.finance.rows.map((row) => row.occurred_at)).size).toBe(1);
 });
 
 test('ranks saved suggestions across periods and keeps one-off descriptions unlinked', async ({
@@ -838,21 +883,17 @@ test('ranks saved suggestions across periods and keeps one-off descriptions unli
   await expect(sheet.getByRole('button', { name: 'Verduras' })).toBeVisible();
   expect(rankingRequests).toBe(1);
   await expect(sheet.getByRole('button', { name: 'Frutas' })).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Adicionar descrição' }).click();
-  await expect(
-    sheet.getByRole('group', { name: 'Mais usados' }).getByRole('option').first(),
-  ).toHaveText('Verduras');
-  await expect(sheet.getByRole('group', { name: 'Todos os itens' }).getByRole('option')).toHaveText(
-    'Frutas',
-  );
-  const search = sheet.getByRole('combobox', { name: 'Descrição' });
+  const suggestions = sheet.getByRole('group', { name: 'Sugestões de Mercado' });
+  await expect(suggestions.getByRole('button').first()).toHaveText('Verduras');
+  const search = sheet.getByLabel('Descrição (opcional)');
+  await search.fill('fru');
+  await expect(suggestions.getByRole('button', { name: 'Frutas' })).toBeVisible();
   await search.fill('almoç');
-  await expect(sheet.getByRole('option', { name: 'Almoço' })).toBeVisible();
+  await expect(suggestions.getByRole('button', { name: 'Almoço' })).toBeVisible();
   await search.fill('almoc');
-  await expect(sheet.getByRole('option')).toHaveCount(0);
+  await expect(suggestions.getByRole('button', { name: 'Almoço' })).toHaveCount(0);
   await search.fill('Compras');
-  await expect(sheet.getByRole('button', { name: /Usar e salvar como sugestão/ })).toHaveCount(0);
-  await sheet.getByRole('button', { name: /Usar “Compras”/ }).press('Enter');
+  await expect(sheet.getByRole('button', { name: /como sugestão/ })).toHaveCount(0);
   await sheet.getByLabel('Valor').fill('1400');
   await sheet.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(sheet).toHaveCount(0);
@@ -906,8 +947,7 @@ test('manages a category suggestion and restores it from the transaction picker'
   await page.getByRole('button', { name: 'Contas da casa', exact: true }).click();
   await page.getByRole('button', { name: 'Nova transação', exact: true }).click();
   await sheet.getByRole('button', { name: 'Mercado', exact: true }).click();
-  await sheet.getByRole('button', { name: 'Adicionar descrição' }).click();
-  await sheet.getByRole('combobox', { name: 'Descrição' }).fill('feira semanal');
+  await sheet.getByLabel('Descrição (opcional)').fill('feira semanal');
   await sheet.getByRole('button', { name: 'Desarquivar “Feira semanal”' }).click();
   await expect(sheet.getByLabel('Valor')).toHaveValue('3500');
   expect(auth.finance.items.find((item) => item.name === 'Feira semanal')).toMatchObject({
@@ -915,7 +955,8 @@ test('manages a category suggestion and restores it from the transaction picker'
     next_due_on: nextDueKey,
     archived_at: null,
   });
-  await sheet.getByRole('button', { name: 'Cancelar' }).click();
+  await sheet.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('button', { name: 'Descartar', exact: true }).click();
   await page.getByRole('button', { name: 'Abrir menu principal' }).click();
   await page.getByRole('button', { name: 'Categorias', exact: true }).click();
   await page.getByRole('button', { name: 'Gerenciar itens de Mercado' }).click();
@@ -1341,11 +1382,11 @@ test('updates the roster in an open draft when polling detects a member change',
   await expect(page.getByRole('button', { name: 'Outra pessoa', exact: true })).toBeVisible();
   await expect(page.getByLabel('Valor')).toHaveValue('4321');
   await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
-  await expect(
-    page.getByRole('button', { name: 'Selecionar categoria, Supermercado' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Adicionar descrição' }).click();
-  await page.getByRole('option', { name: 'Compras da semana', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Supermercado', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Compras da semana', exact: true }).click();
   await expect(page.getByLabel('Valor')).toHaveValue('4321');
   await page.getByRole('button', { name: 'Bruno', exact: true }).click();
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
