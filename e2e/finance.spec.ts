@@ -1418,3 +1418,26 @@ test('requires explicit attribution resolution before editing a historical trans
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(transaction).toMatchObject({ amount_cents: 1500, on_behalf_of: null });
 });
+
+test('dismissing the item sheet keeps unsaved item changes until discarded', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  const manage = page.getByRole('button', { name: 'Gerenciar itens de Mercado' });
+  const sheet = page.getByRole('dialog');
+  await manage.click();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await manage.click();
+  await sheet.getByRole('button', { name: 'Adicionar item' }).click();
+  await sheet.getByLabel('Nome do item').fill('Feira');
+  const discard = page.getByRole('alertdialog', { name: 'Descartar alterações do item?' });
+  await page.keyboard.press('Escape');
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(sheet.getByLabel('Nome do item')).toHaveValue('Feira');
+  await page.keyboard.press('Escape');
+  await discard.getByRole('button', { name: 'Descartar' }).click();
+  await expect(sheet).toHaveCount(0);
+});
