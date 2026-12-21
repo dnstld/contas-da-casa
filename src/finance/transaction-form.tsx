@@ -6,6 +6,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Trash2,
   TriangleAlert,
   WifiOff,
   X,
@@ -39,8 +40,10 @@ import { QuickDateField } from './date-field';
 import { checked, readDuplicates, saveCategory, saveCategoryItem } from './data';
 import {
   dateKey,
+  dayLabel,
   itemNameLimit,
   memberName,
+  money,
   transactionDescriptionLimit,
   type Category,
   type CategoryItem,
@@ -157,10 +160,17 @@ export function TransactionForm({
   const [attempted, setAttempted] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
-  const [intent, setIntent] = useState<'save' | 'again'>('save');
+  const [intent, setIntent] = useState<'save' | 'again' | 'delete'>('save');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<
-    'failed' | 'conflict' | 'beneficiary' | 'category-exists' | null
+    | 'failed'
+    | 'conflict'
+    | 'beneficiary'
+    | 'category-exists'
+    | 'delete-failed'
+    | 'delete-denied'
+    | null
   >(null);
   const [creationId, setCreationId] = useState(() => crypto.randomUUID());
   const pending = useRef(false);
@@ -252,6 +262,8 @@ export function TransactionForm({
   const typed = description.trim();
   const typedName = lower(typed);
   const searchingItems = !!typedName && !itemId;
+  // Offer to save or restore a suggestion only for text typed in this draft.
+  const offerSuggestion = searchingItems && description !== baseline.description;
   const topItems = matchingItems.slice(0, itemQuickPickLimit);
   const itemChips = !categoryId
     ? []
@@ -272,6 +284,7 @@ export function TransactionForm({
   const categoryError = attempted && !category ? 'Escolha uma categoria.' : undefined;
   const canSubmit =
     online && authorized && !busy && !unavailableBeneficiary && !historicalBeneficiary;
+  const canDelete = online && authorized && !busy;
   const showSaved = savedCount > 0 && !dirty;
 
   function changeKind(value: Kind) {
@@ -339,7 +352,10 @@ export function TransactionForm({
       online && authorized && navigator.onLine !== false && accountIsCurrent() && !signal?.aborted
     );
   }
-  async function run(action: (signal: AbortSignal) => Promise<void>) {
+  async function run(
+    action: (signal: AbortSignal) => Promise<void>,
+    failure: 'failed' | 'delete-failed' = 'failed',
+  ) {
     if (!canWrite() || pending.current) return;
     const controller = new AbortController();
     activeWrite.current = controller;
@@ -358,8 +374,10 @@ export function TransactionForm({
         onMembershipChanged();
       } else if (message === 'web_transaction_retry_conflict') {
         setError('conflict');
+      } else if (message === 'web_transaction_delete_denied') {
+        setError('delete-denied');
       } else {
-        setError(code === '23505' ? 'category-exists' : 'failed');
+        setError(code === '23505' ? 'category-exists' : failure);
       }
     } finally {
       activeWrite.current = null;
@@ -437,6 +455,25 @@ export function TransactionForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     save();
+  }
+  function deleteTransaction() {
+    if (!current || !canDelete) return;
+    setIntent('delete');
+    void run(async (signal) => {
+      const deleted = checked(
+        await client
+          .rpc('delete_web_transaction', {
+            p_expected_actor: userId,
+            p_transaction_id: current.id,
+            p_wallet_id: wallet.id,
+          })
+          .abortSignal(signal),
+      );
+      if (!canWrite(signal)) return;
+      if (deleted !== current.id) throw new Error('Transação indisponível.');
+      onSaved();
+      close();
+    }, 'delete-failed');
   }
   function requestClose() {
     if (pending.current) return;
@@ -651,7 +688,8 @@ export function TransactionForm({
             {!categoryId ? (
               <FieldDescription>Escolha a categoria para ver sugestões.</FieldDescription>
             ) : (
-              (!!itemChips.length || (searchingItems && (!exactItem || exactItem.archived_at))) && (
+              (!!itemChips.length ||
+                (offerSuggestion && (!exactItem || exactItem.archived_at))) && (
                 <div
                   className="flex flex-wrap gap-2"
                   role="group"
@@ -666,7 +704,7 @@ export function TransactionForm({
                       {value.name}
                     </QuickPick>
                   ))}
-                  {searchingItems && !exactItem && (
+                  {offerSuggestion && !exactItem && (
                     <QuickPick
                       className="border-dashed"
                       disabled={!online || busy || typed.length > itemNameLimit}
@@ -676,7 +714,7 @@ export function TransactionForm({
                       <span className="truncate">Salvar “{typed}” como sugestão</span>
                     </QuickPick>
                   )}
-                  {exactItem?.archived_at && (
+                  {offerSuggestion && exactItem?.archived_at && (
                     <QuickPick
                       className="border-dashed"
                       disabled={!online || busy}
@@ -689,7 +727,7 @@ export function TransactionForm({
                 </div>
               )
             )}
-            {searchingItems && !exactItem && typed.length > itemNameLimit && (
+            {offerSuggestion && !exactItem && typed.length > itemNameLimit && (
               <FieldDescription>
                 Sugestões podem ter até {itemNameLimit} caracteres.
               </FieldDescription>
@@ -780,7 +818,11 @@ export function TransactionForm({
                       ? 'A lista de participantes mudou. Confira o beneficiário e tente novamente.'
                       : error === 'category-exists'
                         ? 'Já existe uma categoria com esse nome. Procure por ela na busca.'
-                        : 'Seu rascunho continua aqui. Confira a conexão e tente novamente.'
+                        : error === 'delete-denied'
+                          ? 'Você não tem permissão para excluir esta transação.'
+                          : error === 'delete-failed'
+                            ? 'A transação não foi excluída. Confira a conexão e tente novamente.'
+                            : 'Seu rascunho continua aqui. Confira a conexão e tente novamente.'
                 }
                 action={
                   error === 'conflict'
@@ -813,6 +855,18 @@ export function TransactionForm({
                 </Button>
               ) : (
                 <>
+                  {current && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="h-12 shrink-0 px-4"
+                      disabled={!canDelete}
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      {busy && intent === 'delete' ? 'Excluindo…' : 'Excluir'}
+                    </Button>
+                  )}
                   {!current && (
                     <Button
                       type="button"
@@ -854,6 +908,34 @@ export function TransactionForm({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        {current && (
+          <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+            <AlertDialogContent className="bg-card">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir esta transação?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {money(current.amount_cents, wallet.currency)} em{' '}
+                  {categories.find((value) => value.id === current.category_id)?.name ??
+                    'categoria indisponível'}
+                  , {dayLabel(current.occurred_at).toLocaleLowerCase('pt-BR')}. Ela será removida
+                  para todos da carteira e não poderá ser recuperada.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogAction
+                  variant="destructive"
+                  className="h-11"
+                  onClick={deleteTransaction}
+                >
+                  Excluir
+                </AlertDialogAction>
+                <AlertDialogCancel variant="default" className="h-11">
+                  Cancelar
+                </AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </SheetContent>
     </Sheet>
   );

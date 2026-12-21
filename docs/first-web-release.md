@@ -35,6 +35,10 @@ from resolved;
 
 Expect `installed` and `authenticated_execute` to be true and `anon_execute` to be false on every row.
 
+## Transaction deletion
+
+The [transaction deletion migration](../supabase/migrations/20261221120000_web_delete_transaction.sql) adds `delete_web_transaction`. It is security invoker, so the existing Contas policies decide who may delete. It checks the expected account and wallet membership, deletes only a completed transaction in that wallet, reports a visible row it could not delete as `web_transaction_delete_denied`, and treats an already deleted transaction as success so a retry after a lost response is safe. The web form deletes from the edit sheet after a confirmation. Its [rollback-only SQL test](../supabase/tests/delete_web_transaction.sql) runs on a disposable database after the Contas and Spendspacey migrations. After the project owner applies the migration, add `('public.delete_web_transaction(uuid,uuid,uuid)')` to the verification query above and expect the same results.
+
 ## Release sequence
 
 1. Complete the app checks and independent review.

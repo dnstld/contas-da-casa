@@ -820,6 +820,7 @@ test('points at missing fields and keeps saving with “Salvar e nova”', async
   const sheet = page.getByRole('dialog', { name: 'Nova transação' });
   const amount = sheet.getByLabel('Valor');
   const save = sheet.getByRole('button', { name: 'Salvar', exact: true });
+  await expect(sheet.getByRole('button', { name: 'Excluir' })).toHaveCount(0);
   await save.click();
   await expect(sheet.getByText('Informe um valor.')).toBeVisible();
   await expect(amount).toBeFocused();
@@ -1440,4 +1441,34 @@ test('dismissing the item sheet keeps unsaved item changes until discarded', asy
   await page.keyboard.press('Escape');
   await discard.getByRole('button', { name: 'Descartar' }).click();
   await expect(sheet).toHaveCount(0);
+});
+
+test('deletes a transaction only after confirmation and keeps it when deletion fails', async ({
+  page,
+  auth,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Entrar com o Google' }).click();
+  const row = page.getByRole('button', { name: /Mercado Feira/ });
+  await row.click();
+  const sheet = page.getByRole('dialog', { name: 'Editar transação' });
+  const remove = sheet.getByRole('button', { name: 'Excluir', exact: true });
+  const confirm = page.getByRole('alertdialog', { name: 'Excluir esta transação?' });
+  await remove.click();
+  await expect(confirm).toContainText('R$ 12,00 em Mercado, hoje.');
+  await confirm.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+
+  auth.finance.failures.deletion = true;
+  await remove.click();
+  await confirm.getByRole('button', { name: 'Excluir' }).click();
+  await expect(sheet.getByText(/A transação não foi excluída/)).toBeVisible();
+  expect(auth.finance.rows.some((value) => value.description === 'Feira')).toBe(true);
+
+  await remove.click();
+  await confirm.getByRole('button', { name: 'Excluir' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  expect(auth.finance.rows.some((value) => value.description === 'Feira')).toBe(false);
 });
