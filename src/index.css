@@ -120,3 +120,16 @@
     padding-bottom: calc(var(--finance-bottom-inset) + var(--finance-floating-add-size) + 0.5rem);
   }
 }
+
+/* Keeps a sheet's primary actions reachable while its fields scroll. */
+.sheet-footer {
+  --sheet-bottom-padding: max(1.5rem, env(safe-area-inset-bottom));
+  position: sticky;
+  bottom: calc(-1 * var(--sheet-bottom-padding));
+  z-index: 1;
+  margin-bottom: calc(-1 * var(--sheet-bottom-padding));
+  padding-top: 0.75rem;
+  padding-bottom: var(--sheet-bottom-padding);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+}

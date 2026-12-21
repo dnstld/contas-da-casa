@@ -103,6 +103,9 @@ export function FinanceWorkspace({
     ),
     { enabled: view === 'overview', fresh: true, reuse: true },
   );
+  // Keeps an open draft's category ranking steady while the list reloads after a save.
+  const [rankedRows, setRankedRows] = useState<Transaction[]>([]);
+  if (transactions.data && transactions.data !== rankedRows) setRankedRows(transactions.data);
   const opener = useRef<HTMLElement | null>(null);
   const [draft, setDraft] = useState<{
     wallet: Wallet;
@@ -358,7 +361,7 @@ export function FinanceWorkspace({
           }
           accountIsCurrent={accountIsCurrent}
           client={client}
-          rankedRows={transactions.data ?? []}
+          rankedRows={rankedRows}
           itemUsage={itemUsage.data}
           onItemUsageNeeded={() => setNeedsItemUsage(true)}
           close={closeDraft}

@@ -18,7 +18,7 @@ const memberNames: Record<string, string> = {
 };
 
 export function isFinancePath(path: string) {
-  return /^\/rest\/v1\/(?:wallet_members|wallets|categories|category_items|transactions|rpc\/(?:list_web_wallet_members|create_web_wallet|delete_web_personal_wallet|remove_web_wallet_member|save_web_transaction))$/.test(
+  return /^\/rest\/v1\/(?:wallet_members|wallets|categories|category_items|transactions|rpc\/(?:list_web_wallet_members|create_web_wallet|delete_web_personal_wallet|remove_web_wallet_member|save_web_transaction|delete_web_transaction))$/.test(
     path,
   );
 }
@@ -77,7 +77,7 @@ export function financeFixture() {
       on_behalf_of: null,
     },
   ];
-  const failures = { transaction: false, transactionResponse: false };
+  const failures = { transaction: false, transactionResponse: false, deletion: false };
   const avatarUrls: Record<string, string> = {
     [familyMember]: 'https://images.example.test/avatar.png',
   };
@@ -312,6 +312,19 @@ export function financeFixture() {
           failures.transactionResponse = false;
           return route.abort('failed');
         }
+        return json(p_transaction_id);
+      }
+      case '/rest/v1/rpc/delete_web_transaction': {
+        if (failures.deletion) {
+          failures.deletion = false;
+          return route.fulfill({ status: 400, json: { code: 'synthetic-failure' } });
+        }
+        const { p_expected_actor, p_transaction_id, p_wallet_id } = request.postDataJSON();
+        if (p_expected_actor !== owner) return route.fulfill({ status: 403 });
+        const index = rows.findIndex(
+          (value) => value.id === p_transaction_id && value.wallet_id === p_wallet_id,
+        );
+        if (index >= 0) rows.splice(index, 1);
         return json(p_transaction_id);
       }
       default:

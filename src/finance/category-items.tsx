@@ -1,5 +1,15 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Form, SelectField, TextField } from '@/components/ui/form';
 import {
@@ -46,6 +56,7 @@ function ItemEditor({
   onArchive,
   onDelete,
   onBack,
+  onChangedChange,
 }: {
   item?: CategoryItem;
   wallet: Wallet;
@@ -57,6 +68,7 @@ function ItemEditor({
   onArchive: () => void;
   onDelete: () => void;
   onBack: () => void;
+  onChangedChange: (changed: boolean) => void;
 }) {
   const [name, setName] = useState(item?.name ?? '');
   const [amount, setAmount] = useState(item?.default_amount_cents ?? 0);
@@ -68,6 +80,10 @@ function ItemEditor({
     amount !== (item?.default_amount_cents ?? 0) ||
     recurrence !== item?.recurrence ||
     (recurrence !== 'none' && nextDue !== item?.next_due_on);
+  // Unsaved input the sheet must not drop when it is dismissed.
+  const changed = item ? dirty : !!name.trim() || amount !== 0 || recurrence !== 'none';
+  // Reported during commit so a dismissal right after typing already sees it.
+  useLayoutEffect(() => onChangedChange(changed), [changed, onChangedChange]);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!canEdit || busy || confirmDelete || !name.trim()) return;
@@ -188,6 +204,8 @@ export function CategoryItems({
   const showEditor = editing === 'new' || !!item;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const editorChanged = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const activeWrite = useRef<AbortController | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const canEdit = !category.archived_at;
@@ -204,7 +222,16 @@ export function CategoryItems({
   }, [editing]);
   function edit(value: { id: string } | 'new' | null) {
     setError('');
+    editorChanged.current = false;
     setEditing(value);
+  }
+  function reportEditorChange(changed: boolean) {
+    editorChanged.current = changed;
+  }
+  function requestClose() {
+    if (activeWrite.current) return;
+    if (showEditor && editorChanged.current) setConfirmDiscard(true);
+    else onClose();
   }
   async function run(action: (signal: AbortSignal) => Promise<void>) {
     if (!canEdit || activeWrite.current || navigator.onLine === false || !accountIsCurrent())
@@ -273,7 +300,7 @@ export function CategoryItems({
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open && !activeWrite.current) onClose();
+        if (!open) requestClose();
       }}
     >
       <SheetContent>
@@ -304,6 +331,7 @@ export function CategoryItems({
             }
             onDelete={() => item && remove(item)}
             onBack={() => edit(null)}
+            onChangedChange={reportEditorChange}
           />
         ) : (
           <>
@@ -355,6 +383,24 @@ export function CategoryItems({
             </div>
           </>
         )}
+        <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+          <AlertDialogContent className="bg-card">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Descartar alterações do item?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O que você digitou neste item não será salvo.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction variant="destructive" className="h-11" onClick={onClose}>
+                Descartar
+              </AlertDialogAction>
+              <AlertDialogCancel variant="default" className="h-11">
+                Continuar editando
+              </AlertDialogCancel>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SheetContent>
     </Sheet>
   );

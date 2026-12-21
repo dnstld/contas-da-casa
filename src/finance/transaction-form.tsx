@@ -1,18 +1,31 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Check, ChevronRight, Plus, RotateCcw, Save, WifiOff } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import { Field, FieldTitle } from '@/components/ui/field';
-import { FieldButton, Form, FormField } from '@/components/ui/form';
+  CircleCheck,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  Trash2,
+  TriangleAlert,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldError, FieldTitle } from '@/components/ui/field';
+import { Form, FormField } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import { QuickPick } from '@/components/ui/quick-pick';
 import {
   Sheet,
@@ -21,14 +34,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { CategoryForm, KindTabs } from './categories';
+import { KindTabs } from './categories';
 import { CurrencyField } from './currency-input';
-import { DateField } from './date-field';
+import { QuickDateField } from './date-field';
 import { checked, readDuplicates, saveCategory, saveCategoryItem } from './data';
 import {
   dateKey,
+  dayLabel,
   itemNameLimit,
   memberName,
+  money,
   transactionDescriptionLimit,
   type Category,
   type CategoryItem,
@@ -40,12 +55,14 @@ import {
 import { FinanceState } from './state';
 import { TransactionList } from './transactions';
 
-type Step = 'form' | 'category' | 'new-category' | 'item' | 'duplicate';
 const starters = {
   expense: ['Mercado', 'Alimentação', 'Transporte', 'Moradia', 'Saúde'],
   income: ['Salário', 'Reembolso', 'Freelance', 'Investimentos'],
 };
+const categoryNameLimit = 40;
+const categoryQuickPickLimit = 6;
 const itemQuickPickLimit = 5;
+const itemSearchLimit = 8;
 
 function filterName(name: string) {
   return name
@@ -53,6 +70,19 @@ function filterName(name: string) {
     .replace(/\p{Diacritic}/gu, '')
     .toLocaleLowerCase('pt-BR');
 }
+
+function lower(name: string) {
+  return name.toLocaleLowerCase('pt-BR');
+}
+
+type Draft = {
+  kind: Kind;
+  categoryId: string;
+  itemId: string | null;
+  day: string;
+  amount: number;
+  description: string;
+};
 
 export function TransactionForm({
   current,
@@ -93,13 +123,20 @@ export function TransactionForm({
   onItemSaved: (item: CategoryItem) => void;
   onMembershipChanged: () => void;
 }) {
-  const [kind, setKind] = useState<Kind>(
-    categories.find((category) => category.id === current?.category_id)?.type ?? 'expense',
-  );
-  const [categoryId, setCategoryId] = useState(current?.category_id ?? '');
-  const [itemId, setItemId] = useState<string | null>(current?.category_item_id ?? null);
-  const [day, setDay] = useState(current?.occurred_at ?? dateKey(new Date()));
-  const [amount, setAmount] = useState(current?.amount_cents ?? 0);
+  const [baseline, setBaseline] = useState<Draft>(() => ({
+    kind: categories.find((category) => category.id === current?.category_id)?.type ?? 'expense',
+    categoryId: current?.category_id ?? '',
+    itemId: current?.category_item_id ?? null,
+    day: current?.occurred_at ?? dateKey(new Date()),
+    amount: current?.amount_cents ?? 0,
+    description: current?.description ?? '',
+  }));
+  const [kind, setKind] = useState(baseline.kind);
+  const [categoryId, setCategoryId] = useState(baseline.categoryId);
+  const [itemId, setItemId] = useState(baseline.itemId);
+  const [day, setDay] = useState(baseline.day);
+  const [amount, setAmount] = useState(baseline.amount);
+  const [description, setDescription] = useState(baseline.description);
   const [chosenBeneficiary, setBeneficiary] = useState<string | null>();
   const beneficiary =
     chosenBeneficiary === undefined
@@ -114,18 +151,33 @@ export function TransactionForm({
     !!current?.on_behalf_of &&
     !members.some((member) => member.user_id === current.on_behalf_of);
   const historicalBeneficiary = departedHistoricalBeneficiary && chosenBeneficiary === undefined;
-  const [description, setDescription] = useState(current?.description ?? '');
-  const [step, setStep] = useState<Step>('form');
-  const sheetTitle = useRef<HTMLHeadingElement>(null);
-  const [search, setSearch] = useState('');
-  const [duplicates, setDuplicates] = useState<Transaction[]>([]);
+  const [categorySearch, setCategorySearch] = useState<string | null>(null);
+  const [duplicates, setDuplicates] = useState<{
+    key: string;
+    rows: Transaction[];
+    again: boolean;
+  } | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const [intent, setIntent] = useState<'save' | 'again' | 'delete'>('save');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<'failed' | 'conflict' | 'beneficiary' | null>(null);
+  const [error, setError] = useState<
+    | 'failed'
+    | 'conflict'
+    | 'beneficiary'
+    | 'category-exists'
+    | 'delete-failed'
+    | 'delete-denied'
+    | null
+  >(null);
+  const [creationId, setCreationId] = useState(() => crypto.randomUUID());
   const pending = useRef(false);
   const activeWrite = useRef<AbortController | null>(null);
-  useLayoutEffect(() => {
-    if (step === 'category' || step === 'item') sheetTitle.current?.focus();
-  }, [step]);
+  const amountInput = useRef<HTMLInputElement>(null);
+  const categoryField = useRef<HTMLDivElement>(null);
+  const duplicateNotice = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const cancel = () => activeWrite.current?.abort();
     window.addEventListener('offline', cancel);
@@ -134,8 +186,22 @@ export function TransactionForm({
       cancel();
     };
   }, [online, authorized]);
-  const [creationId] = useState(() => crypto.randomUUID());
+
+  const dirty =
+    kind !== baseline.kind ||
+    categoryId !== baseline.categoryId ||
+    itemId !== baseline.itemId ||
+    day !== baseline.day ||
+    amount !== baseline.amount ||
+    description !== baseline.description ||
+    chosenBeneficiary !== undefined;
   const category = categories.find((value) => value.id === categoryId);
+  const duplicateKey = `${categoryId}|${day}|${amount}`;
+  const visibleDuplicates = duplicates?.key === duplicateKey ? duplicates : null;
+  useLayoutEffect(() => {
+    if (visibleDuplicates) duplicateNotice.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [visibleDuplicates]);
+
   const categoryUsage = useMemo(() => {
     const counts = new Map<string, number>();
     for (const row of rankedRows) {
@@ -165,60 +231,106 @@ export function TransactionForm({
         ),
     [items, categoryId, itemUsage],
   );
-  const query = filterName(search.trim());
-  const typedDescription = search.trim();
-  const itemName = typedDescription.toLocaleLowerCase('pt-BR');
-  const itemResults = itemName
-    ? matchingItems
-        .filter((value) => value.name.toLocaleLowerCase('pt-BR').includes(itemName))
-        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-    : matchingItems.slice(itemQuickPickLimit);
-  const exactItem =
-    step === 'item'
-      ? items.find(
-          (value) =>
-            value.category_id === categoryId && value.name.toLocaleLowerCase('pt-BR') === itemName,
-        )
-      : undefined;
-  const filtered =
-    step === 'category'
-      ? matchingCategories.filter((value) => filterName(value.name).includes(query))
-      : [];
-  const archived =
-    step === 'category'
+
+  // Category chips: the most used ones, plus the selection when it is not among them.
+  const topCategories = matchingCategories.slice(0, categoryQuickPickLimit);
+  const categoryChips =
+    category && !topCategories.includes(category) ? [...topCategories, category] : topCategories;
+  const searchName = (categorySearch ?? '').trim();
+  const searchQuery = filterName(searchName);
+  const searchResults =
+    categorySearch === null
+      ? []
+      : matchingCategories.filter((value) => filterName(value.name).includes(searchQuery));
+  const archivedResults =
+    categorySearch !== null && searchQuery
       ? categories.filter(
           (value) =>
-            value.type === kind && value.archived_at && filterName(value.name).includes(query),
+            value.type === kind &&
+            value.archived_at &&
+            filterName(value.name).includes(searchQuery),
         )
       : [];
-  const mostUsed = filtered.filter((value) => categoryUsage.has(value.id)).slice(0, 5);
-  const rest = filtered.filter((value) => !mostUsed.includes(value));
-  const canSave =
-    online &&
-    authorized &&
-    !!category &&
-    !!day &&
-    amount > 0 &&
-    !busy &&
-    !unavailableBeneficiary &&
-    !historicalBeneficiary;
+  const exactCategory = searchQuery
+    ? categories.find((value) => value.type === kind && filterName(value.name) === searchQuery)
+    : undefined;
+  const canCreateCategory =
+    !!searchName && !exactCategory && searchName.length <= categoryNameLimit;
 
-  function move(next: Step, value = '') {
-    setError(null);
-    setSearch(value);
-    setStep(next);
+  // Description suggestions follow what is typed, or show the most used ones.
+  const linkedItem = items.find((value) => value.id === itemId);
+  const typed = description.trim();
+  const typedName = lower(typed);
+  const searchingItems = !!typedName && !itemId;
+  // Offer to save or restore a suggestion only for text typed in this draft.
+  const offerSuggestion = searchingItems && description !== baseline.description;
+  const topItems = matchingItems.slice(0, itemQuickPickLimit);
+  const itemChips = !categoryId
+    ? []
+    : searchingItems
+      ? matchingItems
+          .filter((value) => lower(value.name).includes(typedName))
+          .slice(0, itemSearchLimit)
+      : linkedItem && !topItems.includes(linkedItem)
+        ? [...topItems, linkedItem]
+        : topItems;
+  const exactItem =
+    searchingItems && categoryId
+      ? items.find((value) => value.category_id === categoryId && lower(value.name) === typedName)
+      : undefined;
+
+  const complete = !!category && amount > 0 && !!day;
+  const amountError = attempted && amount <= 0 ? 'Informe um valor.' : undefined;
+  const categoryError = attempted && !category ? 'Escolha uma categoria.' : undefined;
+  const canSubmit =
+    online && authorized && !busy && !unavailableBeneficiary && !historicalBeneficiary;
+  const canDelete = online && authorized && !busy;
+  const showSaved = savedCount > 0 && !dirty;
+
+  function changeKind(value: Kind) {
+    setKind(value);
+    setCategoryId('');
+    setItemId(null);
+    setCategorySearch(null);
   }
   function selectCategory(value: Category) {
     onItemUsageNeeded();
-    setItemId(null);
+    if (value.id !== categoryId) setItemId(null);
     setCategoryId(value.id);
-    move('form');
+    setCategorySearch(null);
+    setError(null);
   }
   function selectItem(value: CategoryItem) {
     setItemId(value.id);
     setDescription(value.name);
     if (!amount && value.default_amount_cents) setAmount(value.default_amount_cents);
-    move('form');
+    setError(null);
+  }
+  function changeDescription(value: string) {
+    setDescription(value);
+    if (itemId && value.trim() !== linkedItem?.name) setItemId(null);
+  }
+  function createCategory(name: string) {
+    void run(async (signal) => {
+      const saved = await saveCategory(client, wallet.id, { name, type: kind }, signal);
+      if (!canWrite(signal)) return;
+      onCategorySaved(saved);
+      selectCategory(saved);
+    });
+  }
+  function restoreCategory(value: Category) {
+    void run(async (signal) => {
+      const restored = await saveCategory(
+        client,
+        wallet.id,
+        { archived_at: null },
+        signal,
+        value.id,
+      );
+      if (!canWrite(signal)) return;
+      onCategorySaved(restored);
+      selectCategory(restored);
+    });
   }
   function saveSuggestedItem() {
     void run(async (signal) => {
@@ -226,7 +338,7 @@ export function TransactionForm({
         client,
         wallet.id,
         categoryId,
-        exactItem ? { archived_at: null } : { name: typedDescription, recurrence: 'none' },
+        exactItem ? { archived_at: null } : { name: typed, recurrence: 'none' },
         signal,
         exactItem?.id,
       );
@@ -240,7 +352,10 @@ export function TransactionForm({
       online && authorized && navigator.onLine !== false && accountIsCurrent() && !signal?.aborted
     );
   }
-  async function run(action: (signal: AbortSignal) => Promise<void>) {
+  async function run(
+    action: (signal: AbortSignal) => Promise<void>,
+    failure: 'failed' | 'delete-failed' = 'failed',
+  ) {
     if (!canWrite() || pending.current) return;
     const controller = new AbortController();
     activeWrite.current = controller;
@@ -253,11 +368,16 @@ export function TransactionForm({
       if (controller.signal.aborted) return;
       const message =
         cause && typeof cause === 'object' && 'message' in cause ? cause.message : undefined;
+      const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined;
       if (message === 'on_behalf_of must be a member of the wallet') {
         setError('beneficiary');
         onMembershipChanged();
+      } else if (message === 'web_transaction_retry_conflict') {
+        setError('conflict');
+      } else if (message === 'web_transaction_delete_denied') {
+        setError('delete-denied');
       } else {
-        setError(message === 'web_transaction_retry_conflict' ? 'conflict' : 'failed');
+        setError(code === '23505' ? 'category-exists' : failure);
       }
     } finally {
       activeWrite.current = null;
@@ -265,8 +385,30 @@ export function TransactionForm({
       setBusy(false);
     }
   }
-  function save(confirmed = false) {
-    if (!canSave) return;
+  function startNext() {
+    const next: Draft = { kind, categoryId: '', itemId: null, day, amount: 0, description: '' };
+    setBaseline(next);
+    setCategoryId('');
+    setItemId(null);
+    setAmount(0);
+    setDescription('');
+    setBeneficiary(undefined);
+    setDuplicates(null);
+    setAttempted(false);
+    setCategorySearch(null);
+    setCreationId(crypto.randomUUID());
+    setSavedCount((count) => count + 1);
+    requestAnimationFrame(() => amountInput.current?.focus());
+  }
+  function save({ confirmed = false, again = false } = {}) {
+    if (!canSubmit) return;
+    if (!complete) {
+      setAttempted(true);
+      if (amount <= 0) amountInput.current?.focus();
+      else categoryField.current?.querySelector<HTMLElement>('input, button')?.focus();
+      return;
+    }
+    setIntent(again ? 'again' : 'save');
     void run(async (signal) => {
       if (!current && !confirmed) {
         const matches = (
@@ -274,8 +416,7 @@ export function TransactionForm({
         ).filter((value) => value.id !== creationId);
         if (!canWrite(signal)) return;
         if (matches.length) {
-          setDuplicates(matches);
-          move('duplicate');
+          setDuplicates({ key: duplicateKey, rows: matches, again });
           return;
         }
       }
@@ -307,63 +448,76 @@ export function TransactionForm({
       if (!canWrite(signal)) return;
       if (saved !== transactionId) throw new Error('Transação indisponível.');
       onSaved();
-      close();
+      if (again) startNext();
+      else close();
     });
   }
   function submit(event: FormEvent) {
     event.preventDefault();
     save();
   }
+  function deleteTransaction() {
+    if (!current || !canDelete) return;
+    setIntent('delete');
+    void run(async (signal) => {
+      const deleted = checked(
+        await client
+          .rpc('delete_web_transaction', {
+            p_expected_actor: userId,
+            p_transaction_id: current.id,
+            p_wallet_id: wallet.id,
+          })
+          .abortSignal(signal),
+      );
+      if (!canWrite(signal)) return;
+      if (deleted !== current.id) throw new Error('Transação indisponível.');
+      onSaved();
+      close();
+    }, 'delete-failed');
+  }
+  function requestClose() {
+    if (pending.current) return;
+    if (dirty) setConfirmDiscard(true);
+    else close();
+  }
 
-  function categoryChoices(values: Category[]) {
-    return values.map((value) => (
-      <CommandItem key={value.id} value={value.id} onSelect={() => selectCategory(value)}>
-        {value.name}
-      </CommandItem>
-    ));
-  }
-  function itemChoices(values: CategoryItem[]) {
-    return values.map((value) => (
-      <CommandItem
-        key={value.id}
-        value={value.id}
-        className="justify-between"
-        disabled={busy}
-        aria-label={itemId === value.id ? `${value.name}, item atual` : undefined}
-        onSelect={() => selectItem(value)}
-      >
-        <span className="min-w-0 break-words">{value.name}</span>
-        {itemId === value.id && (
-          <Check aria-hidden="true" className="size-4 shrink-0 text-positive" />
-        )}
-      </CommandItem>
-    ));
-  }
-  const title = {
-    form: current ? 'Editar transação' : 'Nova transação',
-    category: 'Escolher categoria',
-    'new-category': 'Nova categoria',
-    item: 'Para quê?',
-    duplicate: 'Possível duplicidade',
-  }[step];
   if (online && !authorized) return null;
   return (
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open && !pending.current) close();
+        if (!open) requestClose();
       }}
     >
-      <SheetContent onCloseAutoFocus={(event) => event.preventDefault()}>
-        <SheetHeader>
-          <SheetTitle ref={sheetTitle} tabIndex={-1} className="outline-none">
-            {title}
-          </SheetTitle>
-          <SheetDescription>
-            {step === 'duplicate'
-              ? 'Já existe um registro com a mesma data, categoria e valor.'
-              : wallet.name}
-          </SheetDescription>
+      <SheetContent
+        onOpenAutoFocus={(event) => {
+          if (current) return;
+          event.preventDefault();
+          amountInput.current?.focus();
+        }}
+        onEscapeKeyDown={(event) => {
+          if (categorySearch === null) return;
+          event.preventDefault();
+          setCategorySearch(null);
+        }}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
+        <SheetHeader className="flex-row items-start justify-between gap-2 text-left sm:text-left">
+          <div className="grid gap-1">
+            <SheetTitle>{current ? 'Editar transação' : 'Nova transação'}</SheetTitle>
+            <SheetDescription>{wallet.name}</SheetDescription>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-mt-2.5 -mr-2.5 size-11 rounded-full text-muted-foreground"
+            aria-label="Fechar"
+            disabled={busy}
+            onClick={requestClose}
+          >
+            <X aria-hidden="true" className="size-5" />
+          </Button>
         </SheetHeader>
         {!online && (
           <Alert role="status">
@@ -373,72 +527,28 @@ export function TransactionForm({
             </AlertDescription>
           </Alert>
         )}
-        {error && (
-          <FinanceState
-            kind="error"
-            title="Não foi possível concluir"
-            description={
-              error === 'conflict'
-                ? 'Já existe uma versão salva desta transação. Feche o rascunho e abra a transação na lista para alterá-la.'
-                : error === 'beneficiary'
-                  ? 'A lista de participantes mudou. Confira o beneficiário e tente novamente.'
-                  : 'Seu rascunho continua aqui. Confira a conexão e tente novamente.'
-            }
-            action={
-              error === 'conflict'
-                ? {
-                    label: 'Voltar à lista',
-                    run: () => {
-                      onSaved();
-                      close();
-                    },
-                  }
-                : undefined
-            }
+        <Form onSubmit={submit} className="gap-5">
+          <KindTabs value={kind} noun fullWidth onChange={changeKind} />
+          <CurrencyField
+            id="transaction-amount"
+            label="Valor"
+            size="lg"
+            currency={wallet.currency}
+            value={amount}
+            error={amountError}
+            inputRef={amountInput}
+            onChange={setAmount}
           />
-        )}
-        {step === 'form' && (
-          <Form onSubmit={submit}>
-            <KindTabs
-              value={kind}
-              noun
-              fullWidth
-              onChange={(value) => {
-                setKind(value);
-                setCategoryId('');
-                setItemId(null);
-              }}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <DateField
-                id="transaction-date"
-                label="Data"
-                value={day}
-                onChange={setDay}
-                showRecentDates={!current}
-              />
-              <CurrencyField
-                id="transaction-amount"
-                label="Valor"
-                currency={wallet.currency}
-                value={amount}
-                onChange={setAmount}
-              />
-            </div>
-            <FormField id="transaction-category" label={kind === 'income' ? 'Entradas' : 'Gastos'}>
-              <FieldButton
-                id="transaction-category"
-                aria-label={
-                  category ? `Selecionar categoria, ${category.name}` : 'Selecionar categoria'
-                }
-                className="justify-between"
-                onClick={() => move('category')}
+          <Field ref={categoryField}>
+            <FieldTitle id="transaction-category-label">Categoria</FieldTitle>
+            {categorySearch === null ? (
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-labelledby="transaction-category-label"
+                aria-describedby={categoryError ? 'transaction-category-error' : undefined}
               >
-                <span className="truncate">{category?.name || 'Selecionar categoria'}</span>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-              </FieldButton>
-              <div className="flex flex-wrap gap-2">
-                {matchingCategories.slice(0, 5).map((value) => (
+                {categoryChips.map((value) => (
                   <QuickPick
                     key={value.id}
                     selected={categoryId === value.id}
@@ -451,72 +561,141 @@ export function TransactionForm({
                   starters[kind].map((value) => (
                     <QuickPick
                       key={value}
-                      disabled={!online}
-                      onClick={() => move('new-category', value)}
+                      disabled={!online || busy}
+                      aria-label={`Criar categoria ${value}`}
+                      onClick={() => createCategory(value)}
                     >
+                      <Plus aria-hidden="true" />
                       {value}
                     </QuickPick>
                   ))}
+                <QuickPick
+                  className="text-muted-foreground"
+                  aria-label={
+                    matchingCategories.length > categoryQuickPickLimit
+                      ? `Todas as categorias (${matchingCategories.length})`
+                      : 'Nova categoria'
+                  }
+                  onClick={() => setCategorySearch('')}
+                >
+                  {matchingCategories.length > categoryQuickPickLimit ? (
+                    <>
+                      <Search aria-hidden="true" />
+                      Todas ({matchingCategories.length})
+                    </>
+                  ) : (
+                    <>
+                      <Plus aria-hidden="true" />
+                      Nova
+                    </>
+                  )}
+                </QuickPick>
               </div>
-            </FormField>
-            {(members.length > 1 || unavailableBeneficiary || departedHistoricalBeneficiary) && (
-              <Field>
-                <FieldTitle id="transaction-beneficiary-label">Em nome de</FieldTitle>
-                {unavailableBeneficiary && (
-                  <p role="alert">
-                    O beneficiário selecionado saiu da carteira. Selecione um participante atual.
-                  </p>
-                )}
-                {historicalBeneficiary && (
-                  <p role="status">
-                    O beneficiário original saiu da carteira. Para salvar, escolha um participante
-                    atual ou remova a atribuição.
-                  </p>
-                )}
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      autoFocus
+                      aria-label="Buscar categoria"
+                      placeholder="Buscar ou criar"
+                      className="pl-9"
+                      autoComplete="off"
+                      enterKeyHint="go"
+                      maxLength={categoryNameLimit}
+                      value={categorySearch}
+                      onChange={(event) => setCategorySearch(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key !== 'Enter') return;
+                        event.preventDefault();
+                        if (searchResults[0]) selectCategory(searchResults[0]);
+                        else if (archivedResults[0]) restoreCategory(archivedResults[0]);
+                        else if (canCreateCategory && online) createCategory(searchName);
+                      }}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 shrink-0 rounded-full"
+                    aria-label="Fechar busca de categoria"
+                    onClick={() => setCategorySearch(null)}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </div>
                 <div
                   className="flex flex-wrap gap-2"
                   role="group"
-                  aria-labelledby="transaction-beneficiary-label"
+                  aria-label="Resultados da busca de categoria"
                 >
-                  {current && (departedHistoricalBeneficiary || unavailableBeneficiary) && (
+                  {searchResults.map((value) => (
                     <QuickPick
-                      onClick={() => {
-                        setBeneficiary(null);
-                        setError(null);
-                      }}
+                      key={value.id}
+                      selected={categoryId === value.id}
+                      onClick={() => selectCategory(value)}
                     >
-                      Remover beneficiário
-                    </QuickPick>
-                  )}
-                  {members.map((value) => (
-                    <QuickPick
-                      key={value.user_id}
-                      selected={beneficiary === value.user_id}
-                      onClick={() => {
-                        setBeneficiary(value.user_id);
-                        setError(null);
-                      }}
-                    >
-                      {value.user_id === userId ? 'Eu' : memberName(value)}
+                      {value.name}
                     </QuickPick>
                   ))}
+                  {archivedResults.map((value) => (
+                    <QuickPick
+                      key={value.id}
+                      className="text-muted-foreground"
+                      disabled={!online || busy}
+                      aria-label={`Restaurar ${value.name}`}
+                      onClick={() => restoreCategory(value)}
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      {value.name} · restaurar
+                    </QuickPick>
+                  ))}
+                  {canCreateCategory && (
+                    <QuickPick
+                      className="border-dashed"
+                      disabled={!online || busy}
+                      onClick={() => createCategory(searchName)}
+                    >
+                      <Plus aria-hidden="true" />
+                      Criar “{searchName}”
+                    </QuickPick>
+                  )}
                 </div>
-              </Field>
+                {!searchName && !matchingCategories.length && (
+                  <FieldDescription>Digite o nome da nova categoria.</FieldDescription>
+                )}
+              </>
             )}
-            <FormField id="transaction-description" label="Para quê?">
-              <FieldButton
-                id="transaction-description"
-                aria-label={description ? `Para quê? ${description}` : 'Adicionar descrição'}
-                className="justify-between"
-                disabled={!categoryId}
-                onClick={() => move('item')}
-              >
-                <span className="truncate">{description || 'Dê um nome'}</span>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-              </FieldButton>
-              {!!matchingItems.length && (
-                <div className="flex flex-wrap gap-2">
-                  {matchingItems.slice(0, itemQuickPickLimit).map((value) => (
+            {categoryError && (
+              <FieldError id="transaction-category-error">{categoryError}</FieldError>
+            )}
+          </Field>
+          <FormField id="transaction-description" label="Descrição (opcional)">
+            <Input
+              id="transaction-description"
+              placeholder="Para quê?"
+              autoComplete="off"
+              enterKeyHint="done"
+              maxLength={transactionDescriptionLimit}
+              value={description}
+              onChange={(event) => changeDescription(event.target.value)}
+            />
+            {!categoryId ? (
+              <FieldDescription>Escolha a categoria para ver sugestões.</FieldDescription>
+            ) : (
+              (!!itemChips.length ||
+                (offerSuggestion && (!exactItem || exactItem.archived_at))) && (
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label={`Sugestões de ${category?.name ?? 'descrição'}`}
+                >
+                  {itemChips.map((value) => (
                     <QuickPick
                       key={value.id}
                       selected={itemId === value.id}
@@ -525,195 +704,237 @@ export function TransactionForm({
                       {value.name}
                     </QuickPick>
                   ))}
-                </div>
-              )}
-            </FormField>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={close} disabled={busy}>
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={!canSave}>
-                {busy ? 'Salvando…' : 'Salvar'}
-              </Button>
-            </div>
-          </Form>
-        )}
-        {step === 'category' && (
-          <div className="space-y-3">
-            <Command label="Buscar categoria" shouldFilter={false}>
-              <CommandInput
-                placeholder="Buscar categoria"
-                value={search}
-                onValueChange={setSearch}
-              />
-              <CommandList label="Categorias">
-                <CommandEmpty>Nenhuma categoria encontrada.</CommandEmpty>
-                {!!mostUsed.length && (
-                  <CommandGroup heading="Mais usadas">{categoryChoices(mostUsed)}</CommandGroup>
-                )}
-                {!!rest.length && (
-                  <CommandGroup heading="Categorias">{categoryChoices(rest)}</CommandGroup>
-                )}
-                {!!archived.length && (
-                  <CommandGroup heading="Arquivadas">
-                    {archived.map((value) => (
-                      <CommandItem
-                        key={value.id}
-                        value={value.id}
-                        disabled={!online || busy}
-                        onSelect={() =>
-                          void run(async (signal) => {
-                            const restored = await saveCategory(
-                              client,
-                              wallet.id,
-                              { archived_at: null },
-                              signal,
-                              value.id,
-                            );
-                            if (!canWrite(signal)) return;
-                            onCategorySaved(restored);
-                            selectCategory(restored);
-                          })
-                        }
-                      >
-                        {value.name} · Restaurar
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                )}
-              </CommandList>
-            </Command>
-            <Button
-              variant="outline"
-              disabled={!online}
-              onClick={() => move('new-category', search)}
-            >
-              <Plus /> Nova categoria
-            </Button>
-            <Button variant="ghost" onClick={() => move('form')}>
-              Voltar
-            </Button>
-          </div>
-        )}
-        {step === 'new-category' && (
-          <CategoryForm
-            type={kind}
-            fixedType
-            wallet={wallet}
-            client={client}
-            name={search}
-            online={online}
-            onCancel={() => move('category')}
-            onSaved={(value) => {
-              onCategorySaved(value);
-              selectCategory(value);
-            }}
-          />
-        )}
-        {step === 'item' && (
-          <div className="space-y-3">
-            <Command label="Descrição" shouldFilter={false}>
-              <CommandInput
-                placeholder="Buscar ou dar um nome"
-                value={search}
-                maxLength={transactionDescriptionLimit}
-                onValueChange={setSearch}
-              />
-              {typedDescription && (
-                <div
-                  className="grid gap-2 p-2"
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.stopPropagation();
-                  }}
-                >
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-auto min-w-0 justify-start gap-3 p-3 text-left whitespace-normal"
-                    disabled={busy}
-                    onClick={() => {
-                      setItemId(null);
-                      setDescription(typedDescription);
-                      move('form');
-                    }}
-                  >
-                    <Plus aria-hidden="true" />
-                    <span className="min-w-0 break-words">
-                      Usar “{typedDescription}”
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        Usa este nome só nesta transação.
-                      </span>
-                    </span>
-                  </Button>
-                  {(!exactItem || exactItem.archived_at) && (
-                    <Button
-                      type="button"
-                      variant="selected"
-                      className="h-auto min-w-0 justify-start gap-3 p-3 text-left whitespace-normal"
-                      disabled={
-                        !online || busy || (!exactItem && typedDescription.length > itemNameLimit)
-                      }
+                  {offerSuggestion && !exactItem && (
+                    <QuickPick
+                      className="border-dashed"
+                      disabled={!online || busy || typed.length > itemNameLimit}
                       onClick={saveSuggestedItem}
                     >
-                      {exactItem ? <RotateCcw aria-hidden="true" /> : <Save aria-hidden="true" />}
-                      <span className="min-w-0 break-words">
-                        {exactItem
-                          ? `Desarquivar “${exactItem.name}”`
-                          : 'Usar e salvar como sugestão'}
-                        {!exactItem && (
-                          <span className="block text-xs font-normal">
-                            {typedDescription.length > itemNameLimit
-                              ? `Sugestões podem ter até ${itemNameLimit} caracteres.`
-                              : 'Salva este nome como sugestão para esta categoria.'}
-                          </span>
-                        )}
-                      </span>
-                    </Button>
+                      <Save aria-hidden="true" />
+                      <span className="truncate">Salvar “{typed}” como sugestão</span>
+                    </QuickPick>
+                  )}
+                  {offerSuggestion && exactItem?.archived_at && (
+                    <QuickPick
+                      className="border-dashed"
+                      disabled={!online || busy}
+                      onClick={saveSuggestedItem}
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      Desarquivar “{exactItem.name}”
+                    </QuickPick>
                   )}
                 </div>
-              )}
-              {!typedDescription && !matchingItems.length && (
-                <p className="px-3 py-4 text-sm text-muted-foreground">
-                  Digite para que foi e salve para reutilizar na próxima vez em {category?.name}.
+              )
+            )}
+            {offerSuggestion && !exactItem && typed.length > itemNameLimit && (
+              <FieldDescription>
+                Sugestões podem ter até {itemNameLimit} caracteres.
+              </FieldDescription>
+            )}
+          </FormField>
+          <QuickDateField id="transaction-date" label="Data" value={day} onChange={setDay} />
+          {(members.length > 1 || unavailableBeneficiary || departedHistoricalBeneficiary) && (
+            <Field>
+              <FieldTitle id="transaction-beneficiary-label">Em nome de</FieldTitle>
+              {unavailableBeneficiary && (
+                <p role="alert">
+                  O beneficiário selecionado saiu da carteira. Selecione um participante atual.
                 </p>
               )}
-              <CommandList
-                label="Descrições salvas"
-                hidden={itemName ? !itemResults.length : !matchingItems.length}
+              {historicalBeneficiary && (
+                <p role="status">
+                  O beneficiário original saiu da carteira. Para salvar, escolha um participante
+                  atual ou remova a atribuição.
+                </p>
+              )}
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-labelledby="transaction-beneficiary-label"
               >
-                {!itemName && !!matchingItems.length && (
-                  <CommandGroup heading="Mais usados">
-                    {itemChoices(matchingItems.slice(0, itemQuickPickLimit))}
-                  </CommandGroup>
+                {current && (departedHistoricalBeneficiary || unavailableBeneficiary) && (
+                  <QuickPick
+                    onClick={() => {
+                      setBeneficiary(null);
+                      setError(null);
+                    }}
+                  >
+                    Remover beneficiário
+                  </QuickPick>
                 )}
-                {!!itemResults.length && (
-                  <CommandGroup heading="Todos os itens">{itemChoices(itemResults)}</CommandGroup>
-                )}
-              </CommandList>
-            </Command>
-            <Button variant="ghost" disabled={busy} onClick={() => move('form')}>
-              Voltar
-            </Button>
-          </div>
-        )}
-        {step === 'duplicate' && (
-          <>
-            <TransactionList
-              rows={duplicates}
-              categories={categories}
-              currency={wallet.currency}
-              members={members}
-              showMembers={wallet.memberIds.length > 1}
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => move('form')}>
-                Voltar
-              </Button>
-              <Button disabled={!canSave} onClick={() => save(true)}>
-                Salvar mesmo assim
-              </Button>
+                {members.map((value) => (
+                  <QuickPick
+                    key={value.user_id}
+                    selected={beneficiary === value.user_id}
+                    onClick={() => {
+                      setBeneficiary(value.user_id);
+                      setError(null);
+                    }}
+                  >
+                    {value.user_id === userId ? 'Eu' : memberName(value)}
+                  </QuickPick>
+                ))}
+              </div>
+            </Field>
+          )}
+          {visibleDuplicates && (
+            <div
+              ref={duplicateNotice}
+              role="alert"
+              className="grid scroll-mb-32 gap-2 rounded-xl border border-amber-300/40 bg-amber-950/40 p-3"
+            >
+              <div className="flex gap-2">
+                <TriangleAlert
+                  aria-hidden="true"
+                  className="mt-0.5 size-5 shrink-0 text-amber-300"
+                />
+                <div>
+                  <h3 className="font-semibold text-amber-200">Possível duplicidade</h3>
+                  <p className="text-sm text-amber-100/80">
+                    Já existe um registro com a mesma data, categoria e valor. Mude algum campo ou
+                    salve mesmo assim.
+                  </p>
+                </div>
+              </div>
+              <TransactionList
+                rows={visibleDuplicates.rows}
+                categories={categories}
+                currency={wallet.currency}
+                members={members}
+                showMembers={wallet.memberIds.length > 1}
+              />
             </div>
-          </>
+          )}
+          <div className="sheet-footer grid gap-3">
+            {error && (
+              <FinanceState
+                kind="error"
+                title="Não foi possível concluir"
+                description={
+                  error === 'conflict'
+                    ? 'Já existe uma versão salva desta transação. Feche o rascunho e abra a transação na lista para alterá-la.'
+                    : error === 'beneficiary'
+                      ? 'A lista de participantes mudou. Confira o beneficiário e tente novamente.'
+                      : error === 'category-exists'
+                        ? 'Já existe uma categoria com esse nome. Procure por ela na busca.'
+                        : error === 'delete-denied'
+                          ? 'Você não tem permissão para excluir esta transação.'
+                          : error === 'delete-failed'
+                            ? 'A transação não foi excluída. Confira a conexão e tente novamente.'
+                            : 'Seu rascunho continua aqui. Confira a conexão e tente novamente.'
+                }
+                action={
+                  error === 'conflict'
+                    ? {
+                        label: 'Voltar à lista',
+                        run: () => {
+                          onSaved();
+                          close();
+                        },
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {showSaved && (
+              <p role="status" className="flex items-center gap-2 text-sm text-positive">
+                <CircleCheck aria-hidden="true" className="size-4" />
+                Transação salva. Registre a próxima.
+              </p>
+            )}
+            <div className="flex gap-2">
+              {visibleDuplicates ? (
+                <Button
+                  type="button"
+                  className="h-12 flex-1"
+                  disabled={!canSubmit}
+                  onClick={() => save({ confirmed: true, again: visibleDuplicates.again })}
+                >
+                  {busy ? 'Salvando…' : 'Salvar mesmo assim'}
+                </Button>
+              ) : (
+                <>
+                  {current && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="h-12 shrink-0 px-4"
+                      disabled={!canDelete}
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      {busy && intent === 'delete' ? 'Excluindo…' : 'Excluir'}
+                    </Button>
+                  )}
+                  {!current && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-12 flex-1"
+                      disabled={!canSubmit}
+                      onClick={() => save({ again: true })}
+                    >
+                      {busy && intent === 'again' ? 'Salvando…' : 'Salvar e nova'}
+                    </Button>
+                  )}
+                  <Button type="submit" className="h-12 flex-1" disabled={!canSubmit}>
+                    {busy && intent === 'save' ? 'Salvando…' : 'Salvar'}
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </Form>
+        <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+          <AlertDialogContent className="bg-card">
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {current ? 'Descartar alterações?' : 'Descartar esta transação?'}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {current
+                  ? 'As alterações nesta transação não serão salvas.'
+                  : 'Você já preencheu alguns campos. Se sair agora, o rascunho será perdido.'}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction variant="destructive" className="h-11" onClick={close}>
+                Descartar
+              </AlertDialogAction>
+              <AlertDialogCancel variant="default" className="h-11">
+                Continuar editando
+              </AlertDialogCancel>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        {current && (
+          <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+            <AlertDialogContent className="bg-card">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir esta transação?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {money(current.amount_cents, wallet.currency)} em{' '}
+                  {categories.find((value) => value.id === current.category_id)?.name ??
+                    'categoria indisponível'}
+                  , {dayLabel(current.occurred_at).toLocaleLowerCase('pt-BR')}. Ela será removida
+                  para todos da carteira e não poderá ser recuperada.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogAction
+                  variant="destructive"
+                  className="h-11"
+                  onClick={deleteTransaction}
+                >
+                  Excluir
+                </AlertDialogAction>
+                <AlertDialogCancel variant="default" className="h-11">
+                  Cancelar
+                </AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </SheetContent>
     </Sheet>
